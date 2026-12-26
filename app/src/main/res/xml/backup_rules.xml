@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="sharedpref" path="steam_session.xml" />
+    <exclude domain="sharedpref" path="mod_encrypted_prefs.xml" />
+    <exclude domain="sharedpref" path="sdvsync_tink_keyset.xml" />
+    <exclude domain="sharedpref" path="sdvsync_tink_keyset_fallback.xml" />
+    <exclude domain="sharedpref" path="sdvsync_secure_prefs.xml" />
+    <exclude domain="file" path="sentry" />
+</full-backup-content>

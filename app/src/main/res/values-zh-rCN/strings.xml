@@ -1,0 +1,833 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cinderbox 伴侣+</string>
+
+    <!-- Common actions -->
+    <string name="action_back">返回</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_retry">重试</string>
+    <string name="action_refresh">刷新</string>
+    <string name="action_pull">拉取</string>
+    <string name="action_push">推送</string>
+
+    <!-- Login -->
+    <string name="login_brand_tagline">星露谷物语存档同步</string>
+    <string name="steam_device_name">Cinderbox Companion (Android)</string>
+    <string name="login_title">Cinderbox 伴侣 \u2014 Steam 登录</string>
+    <string name="login_username_hint">Steam 用户名</string>
+    <string name="login_password_hint">密码</string>
+    <string name="login_button">登录</string>
+    <string name="login_2fa_steam_guard">请输入 Steam 令牌动态码</string>
+    <string name="login_2fa_email_prompt">请输入发送至邮箱的验证码</string>
+    <string name="login_2fa_label">验证码</string>
+    <string name="login_2fa_submit">提交验证码</string>
+    <string name="login_2fa_incorrect">验证码无效，请输入新的 Steam 令牌动态码。</string>
+    <string name="login_device_confirmation_title">请在 Steam 中确认登录</string>
+    <string name="login_device_confirmation_prompt">打开手机 Steam 应用并批准此次登录，然后返回此处继续。</string>
+    <string name="login_device_confirmation_continue">我已批准</string>
+    <string name="login_device_confirmation_use_code">改用 Steam 令牌验证码</string>
+    <string name="login_connecting">正在连接 Steam\u2026</string>
+    <string name="login_authenticating">正在验证身份\u2026</string>
+    <string name="login_logging_in">正在登录\u2026</string>
+    <string name="login_qr_button">使用二维码登录</string>
+    <string name="login_or_divider">或</string>
+    <string name="login_show_password">显示密码</string>
+    <string name="login_hide_password">隐藏密码</string>
+    <string name="login_qr_title">使用 Steam 手机应用扫码</string>
+    <string name="login_qr_instructions">打开手机上的 Steam 应用，\n点击盾牌图标并选择“批准登录”</string>
+    <string name="login_qr_content_description">Steam 登录二维码</string>
+    <string name="login_share_logs">分享日志</string>
+    <string name="login_copy_logs">复制日志</string>
+    <string name="login_retry_saved_session">重试自动登录</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_title">星露谷存档</string>
+    <string name="dashboard_no_saves">Steam 云端未找到存档</string>
+    <string name="dashboard_pull">从 Steam 拉取</string>
+    <string name="dashboard_push">推送至 Steam</string>
+    <string name="dashboard_refreshing">正在刷新\u2026</string>
+
+    <!-- Save info -->
+    <string name="save_year">第 %1$d 年</string>
+    <string name="save_season_spring">春季</string>
+    <string name="save_season_summer">夏季</string>
+    <string name="save_season_fall">秋季</string>
+    <string name="save_season_winter">冬季</string>
+    <string name="save_season_unknown">未知</string>
+    <string name="save_day">第 %1$d 天</string>
+    <string name="save_display_date">第 %3$d 年 %1$s %2$d 日</string>
+    <string name="save_version">v%1$s</string>
+    <string name="save_farm_name">%1$s 农场</string>
+    <string name="save_play_time">%1$d小时 %2$d分钟</string>
+    <string name="save_status_cloud">仅云端</string>
+    <string name="save_status_local">仅本地</string>
+    <string name="save_status_synced">已同步</string>
+    <string name="save_status_conflict">有冲突</string>
+    <string name="save_status_cloud_newer">云端较新</string>
+    <string name="save_status_local_newer">本地较新</string>
+
+    <!-- Sync -->
+    <string name="sync_pulling">正在下载存档\u2026</string>
+    <string name="sync_pushing">正在上传存档\u2026</string>
+    <string name="sync_complete">同步完成</string>
+    <string name="sync_failed">同步失败：%1$s</string>
+    <string name="sync_conflict_title">存档冲突</string>
+    <string name="sync_conflict_message">云端与本地存档存在差异，您想保留哪个版本？</string>
+    <string name="sync_keep_cloud">保留云端</string>
+    <string name="sync_keep_local">保留本地</string>
+    <string name="sync_conflict_detected">检测到冲突</string>
+
+    <!-- Sync progress -->
+    <string name="sync_progress_downloading">正在从 Steam 云端下载\u2026</string>
+    <string name="sync_progress_downloading_file">正在下载文件 %1$d / %2$d\u2026</string>
+    <string name="sync_progress_backing_up">正在备份本地存档\u2026</string>
+    <string name="sync_progress_writing">正在写入存档到设备\u2026</string>
+    <string name="sync_progress_reading">正在读取本地存档\u2026</string>
+    <string name="sync_progress_checking_cloud">正在检查 Steam 云端\u2026</string>
+    <string name="sync_progress_uploading">正在上传至 Steam 云端\u2026</string>
+    <string name="sync_progress_uploading_file">正在上传文件 %1$d / %2$d\u2026</string>
+    <string name="sync_progress_backing_up_cloud">正在备份云端存档\u2026</string>
+    <string name="sync_progress_backing_up_cloud_file">正在备份云端文件 %1$d / %2$d\u2026</string>
+
+    <!-- Sync results -->
+    <string name="sync_pull_success">存档拉取成功</string>
+    <string name="sync_pull_success_with_day">存档拉取成功（%1$s）</string>
+    <string name="sync_push_success">存档推送成功</string>
+    <string name="sync_push_success_with_day">存档推送成功（%1$s）</string>
+    <string name="sync_already_in_sync">存档已是最新</string>
+    <string name="sync_error_no_cloud_files">Steam 云端未找到 %1$s 的文件</string>
+    <string name="sync_error_invalid_download">下载的存档无效：%1$s</string>
+    <string name="sync_error_local_newer">本地存档比云端更新，请先推送或使用强制拉取。</string>
+    <string name="sync_error_write_failed">写入存档文件到设备失败</string>
+    <string name="sync_error_pull_failed">拉取失败：%1$s</string>
+    <string name="sync_error_no_local_files">本地未找到 %1$s 的存档文件</string>
+    <string name="sync_error_invalid_local">本地存档无效：%1$s</string>
+    <string name="sync_error_cloud_newer">云端存档比本地更新，请先拉取或使用强制推送。</string>
+    <string name="sync_error_push_failed">推送失败：%1$s</string>
+    <string name="sync_error_backup_failed">推送前创建备份失败：%1$s</string>
+    <string name="sync_error_save_in_progress">检测到游戏正在保存（存在临时文件），请等待保存完成后再试。</string>
+
+    <!-- Sync error UX -->
+    <string name="sync_error_title_no_cloud">未找到云端存档</string>
+    <string name="sync_error_desc_no_cloud">该存档尚未上传至 Steam 云端，您可以推送本地存档。</string>
+    <string name="sync_error_title_invalid_download">云端存档异常</string>
+    <string name="sync_error_desc_invalid_download">下载的存档数据似乎已损坏，请重试；若持续失败，云端存档可能已受损。</string>
+    <string name="sync_error_title_write_failed">无法写入存档文件</string>
+    <string name="sync_error_desc_write_failed">应用没有写入存档目录的权限，请切换至 Cinderbox 路径或手动选择文件夹。</string>
+    <string name="sync_error_title_network">网络连接错误</string>
+    <string name="sync_error_desc_network">无法连接 Steam 服务器，请检查网络或代理设置后重试。</string>
+    <string name="sync_error_title_no_local">未找到本地存档</string>
+    <string name="sync_error_desc_no_local">设备上尚无此存档，请先从 Steam 云端拉取。</string>
+    <string name="sync_error_title_save_in_progress">游戏正在保存中</string>
+    <string name="sync_error_desc_save_in_progress">检测到临时存档文件，请关闭游戏或等待保存完成后重试。</string>
+    <string name="sync_error_title_invalid_local">本地存档异常</string>
+    <string name="sync_error_desc_invalid_local">本地存档数据似乎已损坏，可运行存档健康检查查看详情。</string>
+    <string name="sync_error_title_backup_failed">备份失败</string>
+    <string name="sync_error_desc_backup_failed">同步前无法创建安全备份，为防止数据丢失已中止操作，请稍后再试。</string>
+    <string name="sync_error_title_local_newer">本地存档较新</string>
+    <string name="sync_error_desc_local_newer">您的本地进度比云端更新，建议改用推送，或强制拉取覆盖本地。</string>
+    <string name="sync_error_title_cloud_newer">云端存档较新</string>
+    <string name="sync_error_desc_cloud_newer">云端进度比本地更新，建议先拉取，或强制推送覆盖云端。</string>
+    <string name="sync_error_title_unknown">同步失败</string>
+    <string name="sync_error_desc_unknown">发生未知错误，请查看下方详情后重试。</string>
+    <string name="sync_error_action_retry">重试</string>
+    <string name="sync_error_action_cinderbox">使用 Cinderbox 目录</string>
+    <string name="sync_error_action_saf">选择文件夹</string>
+    <string name="sync_error_action_settings">设置</string>
+    <string name="sync_error_action_force_sync">强制同步</string>
+    <string name="sync_error_action_health_check">运行健康检查</string>
+    <string name="sync_error_details_label">详情</string>
+
+    <!-- Sync confirmation -->
+    <string name="sync_confirm_pull_title">替换本地存档？</string>
+    <string name="sync_confirm_pull_message">设备上已存在此存档，拉取将用 Steam 云端版本替换本地存档。\n\n操作前会自动备份本地存档。</string>
+    <string name="sync_confirm_push_title">替换云端存档？</string>
+    <string name="sync_confirm_push_message">Steam 云端已存在此存档，推送将用本地版本替换云端存档。\n\n操作前会自动备份云端存档。</string>
+    <string name="sync_confirm_continue">继续</string>
+
+    <!-- Conflict resolver -->
+    <string name="conflict_cloud_only">存档仅存在于 Steam 云端</string>
+    <string name="conflict_local_only">存档仅存在于本地设备</string>
+    <string name="conflict_no_data">无存档数据</string>
+    <string name="conflict_cloud_ahead">云端进度领先（第 %1$d 天 vs 第 %2$d 天）</string>
+    <string name="conflict_device_ahead">本地进度领先（第 %1$d 天 vs 第 %2$d 天）</string>
+    <string name="conflict_in_sync">云端与本地进度一致（第 %1$d 天）</string>
+    <string name="conflict_same_progress_differ">天数相同但存档内容不同</string>
+    <string name="conflict_version_warning">云端存档版本为 %1$s，但当前游戏版本为 %2$s，可能无法加载，请先更新游戏。</string>
+
+    <!-- Sync Log -->
+    <string name="sync_log_title">同步记录</string>
+    <string name="sync_log_empty">暂无同步历史</string>
+    <string name="sync_log_clear">清空记录</string>
+
+    <!-- Settings -->
+    <string name="settings_title">设置</string>
+    <string name="settings_language_title">语言</string>
+    <string name="settings_language_desc">选择界面显示语言（立即生效）。</string>
+    <string name="settings_language_system">跟随系统</string>
+    <string name="settings_language_zh_cn">简体中文</string>
+    <string name="settings_language_en">English</string>
+    <string name="settings_game_mode_title">游戏模式</string>
+    <string name="settings_cinderbox_mode">Cinderbox 模式</string>
+    <string name="settings_cinderbox_mode_desc">从 /StardewValley/desktop/Saves/ 读取存档，支持所有文件访问权限、Root 或 Shizuku。</string>
+    <string name="settings_cinderbox_mode_off_desc">从官方安卓版星露谷目录读取存档，需要 Root、Shizuku 或 SAF 授权。</string>
+    <string name="cinderbox_migrate_title">迁移文件至新版 Cinderbox 目录</string>
+    <string name="cinderbox_migrate_body">Cinderbox 0.8+ 将 Saves、Mods 与 GameFiles 存放在 StardewValley/desktop/ 下。检测到旧目录仍有遗留文件，立即迁移以便本应用与 Cinderbox 正常读取。\n\n迁移前建议先备份存档。</string>
+    <string name="cinderbox_migrate_move">立即迁移</string>
+    <string name="cinderbox_migrate_later">稍后</string>
+    <string name="cinderbox_migrate_dont_ask">不再提示</string>
+    <string name="cinderbox_migrate_running">正在迁移文件\u2026</string>
+    <string name="cinderbox_migrate_error">部分文件迁移失败：\n%1$s</string>
+    <string name="cinderbox_migrate_conflicts">以下文件夹在新目录已存在，旧版本已保留且未合并：\n%1$s</string>
+    <string name="cinderbox_migrate_moved">已将 %1$s 迁移至 StardewValley/desktop/。</string>
+    <string name="cinderbox_migrate_nothing">没有需要迁移的文件。</string>
+    <string name="cinderbox_migrate_settings_title">旧 Cinderbox 目录存在遗留文件</string>
+    <string name="cinderbox_migrate_settings_desc">Saves、Mods 或 GameFiles 仍位于 /StardewValley/ 而非 /StardewValley/desktop/，迁移后可与 Cinderbox 0.8 共享文件。</string>
+    <string name="settings_file_access">文件访问方式</string>
+    <string name="settings_file_access_current">当前：%1$s</string>
+    <string name="settings_file_access_available">可用：%1$s</string>
+    <string name="settings_file_access_root">Root</string>
+    <string name="settings_file_access_shizuku">Shizuku</string>
+    <string name="settings_file_access_all_files">所有文件权限</string>
+    <string name="settings_file_access_saf">SAF</string>
+    <string name="settings_file_access_saf_staging">SAF（中转模式）</string>
+    <string name="settings_file_access_manual">手动</string>
+    <string name="settings_file_access_auto">自动</string>
+    <string name="settings_file_access_choose">首选访问方式</string>
+    <string name="settings_auto_sync_title">自动同步</string>
+    <string name="settings_auto_sync">退出游戏自动同步</string>
+    <string name="settings_auto_sync_desc">星露谷退出时自动推送存档至云端</string>
+    <string name="settings_auto_sync_root_only">需要 Root 权限，当前设备不可用。</string>
+    <string name="settings_auto_sync_mode_switch">自动上传存档</string>
+    <string name="settings_auto_sync_mode_manual_desc">当前为手动模式：仅在您点击推送时上传存档。</string>
+    <string name="settings_auto_sync_mode_auto_desc">当前为自动模式：自动增量上传较新的本地存档，遇冲突绝不自动覆盖。</string>
+    <string name="settings_auto_sync_trigger_label">同步触发方式</string>
+    <string name="settings_auto_sync_trigger_periodic">后台定时（免 Root）</string>
+    <string name="settings_auto_sync_trigger_root">退出游戏时（Root）</string>
+    <string name="settings_auto_sync_interval_label">定时同步间隔</string>
+    <string name="settings_auto_sync_interval_min">每 %1$d 分钟</string>
+    <string name="settings_auto_sync_wifi_only">仅在 Wi-Fi 下同步</string>
+    <string name="notification_auto_sync_conflict_save">存档 %1$s 存在冲突 — 请打开应用手动处理</string>
+    <string name="settings_steam_account">Steam 账号</string>
+    <string name="settings_logout">退出登录</string>
+    <string name="settings_backups_title">云端与本地备份</string>
+    <string name="settings_backups_description">每次同步前都会自动创建备份，保障您的存档安全。</string>
+    <string name="settings_backups_count">每个存档最多保留 %1$d 份备份</string>
+    <string name="settings_about_title">关于</string>
+    <string name="settings_about">Cinderbox 伴侣 v%1$s</string>
+    <string name="settings_about_desc">Cinderbox 伴侣应用 \u2014 同步存档、下载游戏文件与管理 Mod。</string>
+    <string name="settings_cinderbox_version">Cinderbox：v%1$s</string>
+    <string name="settings_smapi_version">SMAPI：v%1$s</string>
+    <string name="settings_diagnostics_title">诊断与日志</string>
+    <string name="settings_share_logs">分享应用日志</string>
+    <string name="settings_share_logs_desc">导出脱敏后的应用运行与崩溃日志，用于排查问题。</string>
+
+    <!-- Settings - SAF -->
+    <string name="settings_saf_title">存储访问框架（SAF）</string>
+    <string name="settings_saf_configured">已配置存档目录访问权限。</string>
+    <string name="settings_saf_revoke">撤销权限</string>
+    <string name="settings_saf_instructions">无需 Root 或 Shizuku 即可授权访问存档。请依次导航至：Android > data > com.chucklefish.stardewvalley > files > Saves</string>
+    <string name="settings_saf_select">选择存档目录</string>
+    <string name="settings_saf_staging_configured">已配置中转目录，存档将从此目录读写。</string>
+    <string name="settings_saf_staging_instructions">Android 14+ 可能限制直接访问游戏目录。请选择任意文件夹作为中转区，再通过文件管理器手动拷贝存档。</string>
+
+    <!-- Staging mode -->
+    <string name="staging_mode_title">中转模式</string>
+    <string name="staging_mode_description">存档将同步至中转文件夹，请使用文件管理器在中转区与游戏目录间拷贝。</string>
+    <string name="staging_pull_reminder">存档已下载至中转目录，请将其复制到：\nAndroid/data/com.chucklefish.stardewvalley/files/Saves/</string>
+    <string name="staging_push_reminder">推送前请先将游戏目录中的存档复制到中转文件夹。</string>
+
+    <!-- Settings - All Files Access -->
+    <string name="settings_all_files_title">所有文件访问权限</string>
+    <string name="settings_all_files_description">授予完整文件访问权限以直接读写存档，适用于 Cinderbox 及多数设备。</string>
+    <string name="settings_all_files_grant">授予权限</string>
+    <string name="settings_all_files_granted">所有文件访问权限已启用。</string>
+    <string name="settings_all_files_no_access">权限已授予，但系统仍限制访问该存档目录，请尝试 Shizuku 或 SAF。</string>
+
+    <!-- Settings - Shizuku -->
+    <string name="settings_shizuku_title">Shizuku（免 Root 文件访问）</string>
+    <string name="settings_shizuku_not_installed">未安装 Shizuku，请前往应用商店或 GitHub 安装。</string>
+    <string name="settings_shizuku_not_running">Shizuku 已安装但未运行，请通过无线调试或 ADB 启动。</string>
+    <string name="settings_shizuku_grant_prompt">Shizuku 正在运行，请授予权限以启用文件访问。</string>
+    <string name="settings_shizuku_grant_permission">授予权限</string>
+    <string name="settings_shizuku_ready">Shizuku 已就绪。</string>
+    <string name="settings_shizuku_connect">连接文件服务</string>
+
+    <!-- Errors -->
+    <string name="error_not_connected">未连接 Steam，请返回并重新登录。</string>
+    <string name="error_load_saves_failed">加载存档失败：%1$s</string>
+    <string name="error_no_internet">无网络连接</string>
+    <string name="error_steam_connection">无法连接 Steam，请重试。</string>
+    <string name="error_steam_disconnected_login">登录过程中与 Steam 断开连接，请重试。</string>
+    <string name="error_clock_invalid">设备日期与时间不正确，请在系统设置中开启自动同步时间。</string>
+    <string name="error_auth_failed_generic">Steam 认证失败，请检查账号密码后重试。</string>
+    <string name="error_auth_failed_with_code">Steam 认证失败（%1$s），请重试。</string>
+    <string name="error_steam_rate_limit">登录尝试过于频繁，请等待几分钟后再试。</string>
+    <string name="error_steam_service_unavailable">Steam 服务器暂时不可用，请稍后重试。</string>
+    <string name="error_steam_timeout">连接 Steam 超时，请检查网络或代理设置后重试。</string>
+    <string name="error_steam_account_restricted">该 Steam 账号当前被禁用或锁定。</string>
+    <string name="error_email_code_mismatch">邮箱验证码无效。</string>
+    <string name="error_qr_expired">二维码已过期，请重试。</string>
+    <string name="error_qr_failed_generic">二维码登录失败，请重试。</string>
+    <string name="error_steamguard_email">需要 Steam 邮箱令牌验证码</string>
+    <string name="error_steamguard_mobile">需要 Steam 手机令牌动态码</string>
+    <string name="error_invalid_password">密码错误或登录令牌已失效</string>
+    <string name="error_2fa_mismatch">两步验证码无效</string>
+    <string name="error_session_expired">登录会话已过期，请重新登录</string>
+    <string name="error_file_access">无法访问存档文件，请检查文件访问设置。</string>
+    <string name="error_sdv_not_installed">未安装星露谷物语</string>
+    <string name="error_save_corrupt">存档文件似乎已损坏</string>
+    <string name="error_version_mismatch">警告：云端存档版本（%1$s）可能与当前游戏版本不兼容</string>
+
+    <!-- Game Download -->
+    <string name="download_title">下载游戏</string>
+    <string name="download_app_name">星露谷物语</string>
+    <string name="download_app_id">App ID：413150</string>
+    <string name="download_section_version">版本分支</string>
+    <string name="download_section_platform">系统平台</string>
+    <string name="download_section_location">下载位置</string>
+    <string name="download_branch_password">分支密码</string>
+    <string name="download_install_path">安装路径</string>
+    <string name="download_change_folder">更改文件夹</string>
+    <string name="download_done">完成</string>
+    <string name="download_button">下载星露谷物语</string>
+    <string name="download_preparing">正在准备下载\u2026</string>
+    <string name="download_downloading">正在下载\u2026</string>
+    <string name="download_complete">下载完成！</string>
+    <string name="download_complete_desc">游戏文件已保存至：\n%1$s</string>
+    <string name="download_again">重新下载</string>
+    <string name="download_error">下载失败</string>
+    <string name="download_cancelled">下载已取消</string>
+    <string name="download_notification_channel">游戏下载</string>
+    <string name="download_notification_channel_desc">游戏文件下载进度</string>
+    <string name="download_notification_title">正在下载星露谷物语</string>
+    <string name="download_notification_progress">%1$d%% \u2014 %2$s</string>
+    <string name="download_notification_error">错误：%1$s</string>
+    <string name="download_notification_failed">下载失败：%1$s</string>
+    <string name="download_error_no_licenses">未检测到 Steam 许可，请确认当前账号已拥有该游戏。</string>
+    <string name="download_error_unknown">未知错误</string>
+    <string name="download_error_load_branches">加载版本分支失败：%1$s</string>
+    <string name="download_error_no_directory">请先设置安装目录</string>
+    <string name="download_error_password_required">此分支需要输入密码</string>
+    <string name="download_branch_build">Build %1$d</string>
+    <string name="download_branch_build_date">Build %1$d \u2022 %2$s</string>
+    <string name="download_platform_windows">Windows</string>
+    <string name="download_platform_macos">macOS</string>
+    <string name="download_platform_linux">Linux</string>
+    <string name="download_verify_toggle">下载后校验文件完整性</string>
+    <string name="download_verify_desc">回读全部文件以确认磁盘写入完整</string>
+    <string name="download_verifying">正在校验文件\u2026</string>
+    <string name="download_verify_progress">已校验 %1$d / %2$d 个文件</string>
+    <string name="download_verify_passed">全部 %1$d 个文件校验通过</string>
+    <string name="download_verify_failed">%1$d 个文件校验失败</string>
+    <string name="download_notification_verifying">正在校验文件\u2026 %1$d%%</string>
+
+    <!-- Cinderbox App -->
+    <string name="cinderbox_section_title">Cinderbox 客户端</string>
+    <string name="cinderbox_section_desc">下载并安装 Cinderbox APK 以在安卓上运行 PC 模组版星露谷。需在配置游戏文件或 SMAPI 前完成。</string>
+    <string name="cinderbox_download_button">下载 Cinderbox</string>
+    <string name="cinderbox_update_button">更新 Cinderbox</string>
+    <string name="cinderbox_downloading">正在下载 Cinderbox\u2026</string>
+    <string name="cinderbox_download_progress">%1$s / %2$s</string>
+    <string name="cinderbox_download_complete">下载完成！</string>
+    <string name="cinderbox_download_complete_desc">Cinderbox APK 已就绪，可以安装。</string>
+    <string name="cinderbox_install_button">安装 Cinderbox</string>
+    <string name="cinderbox_download_again">重新下载</string>
+    <string name="cinderbox_download_error">下载失败：%1$s</string>
+    <string name="cinderbox_install_permission_title">需要安装权限</string>
+    <string name="cinderbox_install_permission_desc">安卓要求允许此来源安装应用，请点击下方按钮前往系统设置开启开关。</string>
+    <string name="cinderbox_grant_permission">授予权限</string>
+
+    <!-- Cinderbox Wizard -->
+    <string name="wizard_setup_title">您打算如何使用？</string>
+    <string name="wizard_cinderbox_option">我正在使用 Cinderbox</string>
+    <string name="wizard_cinderbox_desc">安卓端 PC 模组版星露谷，推荐大多数玩家选择。</string>
+    <string name="wizard_other_option">其他（Winlator 等）</string>
+    <string name="wizard_other_desc">跳过 Cinderbox 配置，直接下载 PC 游戏文件。</string>
+    <string name="wizard_permissions_title">需要授予权限</string>
+    <string name="wizard_storage_permission">存储访问权限</string>
+    <string name="wizard_storage_permission_desc">用于在设备上管理游戏文件与 Mod。</string>
+    <string name="wizard_install_permission">安装应用权限</string>
+    <string name="wizard_install_permission_desc">用于安装 Cinderbox APK。</string>
+    <string name="wizard_grant_button">授权</string>
+    <string name="wizard_granted">已授权</string>
+    <string name="wizard_download_title">正在下载 Cinderbox</string>
+    <string name="wizard_install_title">安装 Cinderbox</string>
+    <string name="wizard_install_desc">点击下方按钮启动安装程序，安装完成后返回此处。</string>
+    <string name="wizard_install_button">安装 APK</string>
+    <string name="wizard_installed_button">我已安装完成</string>
+    <string name="wizard_verify_title">请先启动一次 Cinderbox</string>
+    <string name="wizard_verify_desc">打开一次 Cinderbox 以初始化其目录结构，然后返回此处。</string>
+    <string name="wizard_check_again">重新检查</string>
+    <string name="wizard_skip">跳过</string>
+    <string name="wizard_ready_title">准备就绪！</string>
+    <string name="wizard_ready_desc">Cinderbox 已配置完成，点击下方按钮开始下载星露谷物语游戏文件。</string>
+    <string name="wizard_start_download">开始下载</string>
+
+    <!-- SMAPI Setup -->
+    <string name="smapi_setup_title">SMAPI 配置</string>
+    <string name="smapi_setup_desc">下载并解压 SMAPI 核心文件到设备，是使用 Cinderbox 加载 Mod 的必需步骤。</string>
+    <string name="smapi_extract_button">解压 SMAPI 核心文件</string>
+    <string name="smapi_download_extract_button">下载并解压 SMAPI</string>
+    <string name="smapi_update_button">更新 SMAPI</string>
+    <string name="smapi_downloading">正在下载 SMAPI\u2026</string>
+    <string name="smapi_download_progress">%1$s / %2$s</string>
+    <string name="smapi_extracting">正在解压 SMAPI\u2026</string>
+    <string name="smapi_extract_progress">已解压 %1$d / %2$d 个文件</string>
+    <string name="smapi_extract_success">SMAPI 配置完成！</string>
+    <string name="smapi_extract_success_desc">已解压 %1$d 个文件至 /StardewValley/smapi-internal/</string>
+    <string name="smapi_extract_error">SMAPI 解压出错：%1$s</string>
+    <string name="smapi_extract_again">重新解压</string>
+
+    <!-- Cinderbox copy -->
+    <string name="cinderbox_copy_button">复制到 Cinderbox</string>
+    <string name="cinderbox_copying">正在复制到 Cinderbox\u2026</string>
+    <string name="cinderbox_copy_progress">已复制 %1$d / %2$d 个文件</string>
+    <string name="cinderbox_copy_success">Cinderbox 已就绪！共配置 %1$d 个文件。</string>
+    <string name="cinderbox_copy_failed">%1$d 个文件复制失败：</string>
+    <string name="cinderbox_copy_retry">重试复制到 Cinderbox</string>
+    <string name="cinderbox_error_unknown">未知复制错误</string>
+
+    <!-- Bottom navigation tabs -->
+    <string name="tab_saves">存档</string>
+    <string name="tab_mods">模组</string>
+    <string name="tab_download">下载</string>
+    <string name="tab_settings">设置</string>
+
+    <!-- Mod Manager -->
+    <string name="mods_title">模组管理</string>
+    <string name="mods_empty_title">尚未安装模组</string>
+    <string name="mods_empty_subtitle">浏览 Nexus Mods 或导入 ZIP / 7z / RAR 压缩包开始安装</string>
+    <string name="mods_browse_button">浏览模组</string>
+    <string name="mods_import_button">导入压缩包</string>
+    <string name="mods_import">导入模组</string>
+    <string name="mods_update_banner">有 %1$d 个模组可更新</string>
+    <string name="mods_update_single">有 1 个模组可更新</string>
+    <string name="mods_checking_updates">正在检查更新\u2026</string>
+    <string name="mods_up_to_date">已是最新</string>
+    <string name="mods_update_available">有更新</string>
+    <string name="mods_disabled">已禁用</string>
+    <string name="mods_enabled">已启用</string>
+    <string name="mods_smapi_mod">SMAPI 模组</string>
+    <string name="mods_content_pack">内容包</string>
+    <string name="mods_installed">已安装</string>
+    <string name="mods_not_installed">未安装</string>
+    <string name="mods_install">安装</string>
+    <string name="mods_update">更新</string>
+    <string name="mods_reinstall">重新安装</string>
+    <string name="mods_remove">移除模组</string>
+    <string name="mods_remove_confirm_title">移除 %1$s？</string>
+    <string name="mods_remove_confirm_message">此操作将从 Mods 文件夹中永久删除该模组。</string>
+    <string name="mods_remove_confirm">删除</string>
+    <string name="mods_enable">启用</string>
+    <string name="mods_disable">禁用</string>
+    <string name="mods_check_update">检查更新</string>
+    <string name="mods_folder_size">文件夹大小：%1$s</string>
+    <string name="mods_installed_on">安装日期：%1$s</string>
+    <string name="mods_unique_id">唯一 ID：%1$s</string>
+    <string name="mods_version">版本：%1$s</string>
+    <string name="mods_author">作者：%1$s</string>
+    <string name="mods_entry_dll">入口 DLL：%1$s</string>
+    <string name="mods_content_pack_for">隶属框架：%1$s</string>
+    <string name="mods_min_api_version">最低 SMAPI 版本：%1$s</string>
+    <string name="mods_update_keys">更新键：%1$s</string>
+    <string name="mods_folder_path">目录：%1$s</string>
+    <string name="mods_dependencies">前置依赖</string>
+    <string name="mods_dependency_required">必需</string>
+    <string name="mods_dependency_optional">可选</string>
+    <string name="mods_details">技术详情</string>
+    <string name="mods_info">模组信息</string>
+    <string name="mods_actions">操作</string>
+    <string name="mods_no_description">暂无简介</string>
+    <string name="mods_update_available_version">更新：v%1$s → v%2$s</string>
+    <string name="mods_view_update">查看更新</string>
+    <string name="mods_view_on_nexus">在 Nexus 查看</string>
+    <string name="mods_check_for_update">检查更新</string>
+    <string name="mods_checking_update">检查中\u2026</string>
+    <string name="mods_up_to_date_single">模组已是最新版本</string>
+    <string name="mods_search_installed_hint">搜索已安装模组\u2026</string>
+    <string name="mods_filter_all">全部</string>
+    <string name="mods_filter_enabled">已启用</string>
+    <string name="mods_filter_disabled">已禁用</string>
+    <string name="mods_filter_has_update">可更新</string>
+    <string name="mods_filter_has_issues">异常 (%1$d)</string>
+    <string name="mods_compat_broken">不兼容</string>
+    <string name="mods_compat_obsolete">已废弃</string>
+    <string name="mods_compat_unofficial">非官方修复</string>
+    <string name="mods_diag_missing_deps">缺少 %1$d 个前置</string>
+    <string name="mods_diag_disabled_deps">%1$d 个前置未启用</string>
+    <string name="mods_diag_duplicate_id">ID 重复冲突</string>
+    <string name="mods_update_all_button">一键更新全部（%1$d）</string>
+    <string name="mods_updating_all">正在加入更新队列\u2026</string>
+    <string name="mods_update_all_queued">已将 %1$d 个模组更新加入下载队列</string>
+    <string name="mods_update_all_partial">已排队 %1$d 个更新；另有 %2$d 个需通过浏览器下载</string>
+    <string name="mods_update_all_manual_needed">%1$d 个模组需要在 Nexus 网页触发下载</string>
+    <string name="mods_manual_updates_title">需通过浏览器下载</string>
+    <string name="mods_manual_updates_desc">Nexus 免费账号或外部源需要打开模组页面，点击“Mod Manager Download”即可自动加入本应用下载队列。</string>
+    <string name="mods_manual_updates_open">打开</string>
+    <string name="mods_batch_selected_count">已选择 %1$d 项</string>
+    <string name="mods_batch_select_all">全选</string>
+    <string name="mods_batch_enabled">已启用 %1$d 个模组</string>
+    <string name="mods_batch_disabled">已禁用 %1$d 个模组</string>
+    <string name="mods_batch_removed">已移除 %1$d 个模组</string>
+    <string name="mods_batch_delete_title">删除所选模组？</string>
+    <string name="mods_batch_delete_message">此操作将从 Mods 目录永久删除已选的 %1$d 个模组。</string>
+    <string name="mods_sort_name">名称</string>
+    <string name="mods_sort_author">作者</string>
+    <string name="mods_sort_status">状态</string>
+    <string name="mods_no_matching">未找到匹配的模组</string>
+
+    <!-- Mod Browse -->
+    <string name="mods_browse_title">浏览模组</string>
+    <string name="mods_search_hint">搜索模组\u2026</string>
+    <string name="mods_search_minimum_characters">请至少输入 2 个字符进行搜索</string>
+    <string name="mods_trending">热门趋势</string>
+    <string name="mods_latest">最新发布</string>
+    <string name="mods_recently_updated">最近更新</string>
+    <string name="mods_no_results">未找到相关模组</string>
+    <string name="mods_load_more">加载更多</string>
+    <string name="mods_downloads">%1$s 次下载</string>
+    <string name="mods_endorsements">%1$s 次赞赏</string>
+
+    <!-- Nexus API key -->
+    <string name="mods_api_key_title">Nexus Mods API 密钥</string>
+    <string name="mods_api_key_description">浏览与下载模组需要免费的 Nexus Mods API 密钥。请在 nexusmods.com 注册账号并在 API Keys 页面生成。</string>
+    <string name="mods_api_key_hint">API 密钥</string>
+    <string name="mods_api_key_save">保存</string>
+    <string name="mods_api_key_get">获取免费 API 密钥 →</string>
+    <string name="mods_api_key_valid">API 密钥验证通过</string>
+    <string name="mods_api_key_invalid">API 密钥无效</string>
+    <string name="mods_api_key_validation_failed">无法验证 API 密钥，请重试。</string>
+    <string name="mods_api_key_remove">移除 API 密钥</string>
+    <string name="mods_api_key_replace">更换 API 密钥</string>
+
+    <!-- Settings - Mods -->
+    <string name="settings_mods_title">模组设置</string>
+    <string name="settings_nexus_key_configured">已配置 Nexus Mods API 密钥</string>
+    <string name="settings_nexus_key_change">更换</string>
+    <string name="settings_nexus_key_remove">移除</string>
+    <string name="settings_nexus_key_change_title">更换 API 密钥</string>
+
+    <!-- Mod Detail -->
+    <string name="mods_detail_files">文件列表</string>
+    <string name="mods_detail_description">模组说明</string>
+    <string name="mods_detail_last_updated">最后更新：%1$s</string>
+    <string name="mods_detail_file_size">%1$s</string>
+    <string name="mods_detail_main_file">主文件</string>
+    <string name="mods_detail_optional">可选文件</string>
+    <string name="mods_detail_old_version">旧版本</string>
+
+    <!-- Mod download -->
+    <string name="mods_download_notification_channel">模组下载</string>
+    <string name="mods_download_notification_channel_desc">模组下载与安装进度</string>
+    <string name="mods_download_notification_title">正在下载模组</string>
+    <string name="mods_download_downloading">正在下载 %1$s\u2026</string>
+    <string name="mods_download_downloading_queued">正在下载 %1$s（队列剩余 %2$d）\u2026</string>
+    <string name="mods_download_extracting">正在解压\u2026</string>
+    <string name="mods_download_installing">正在安装\u2026</string>
+    <string name="mods_download_complete">%1$s 安装成功</string>
+    <string name="mods_download_failed">模组安装失败：%1$s</string>
+    <string name="mods_download_in_browser">在浏览器中下载</string>
+    <string name="mods_open_nexus">打开 Nexus 网站</string>
+
+    <!-- NXM download -->
+    <string name="nxm_starting_download">正在开始模组下载\u2026</string>
+    <string name="nxm_download_failed">下载失败：%1$s</string>
+    <string name="nxm_invalid_link">无效的 NXM 下载链接</string>
+
+    <!-- Mod install errors -->
+    <string name="mods_error_no_manifest">压缩包中未找到 manifest.json</string>
+    <string name="mods_error_extract_failed">解压失败：%1$s</string>
+    <string name="mods_error_copy_failed">复制模组文件失败：%1$s</string>
+    <string name="mods_error_mods_dir_inaccessible">无法访问 Mods 目录</string>
+    <string name="mods_error_api_key_required">浏览模组需要先配置 Nexus API 密钥</string>
+    <string name="mods_error_api_key_rejected">Nexus 拒绝了此 API 密钥，请更换有效密钥。</string>
+    <string name="mods_error_load_failed">加载模组列表失败</string>
+    <string name="mods_error_load_more_failed">加载更多模组失败</string>
+    <string name="mods_error_rate_limited">已达到 Nexus API 请求上限，请稍后再试。</string>
+    <string name="mods_error_network">网络错误，请检查网络连接。</string>
+    <string name="mods_error_search_failed">搜索失败</string>
+    <string name="mods_error_service_unavailable">Nexus Mods 服务暂时不可用，请稍后重试。</string>
+    <string name="mods_error_incompatible_response">Nexus Mods 返回了不支持的响应格式，请稍后重试或检查应用更新。</string>
+
+    <!-- Health Check -->
+    <string name="health_check_title">存档健康检查</string>
+    <string name="health_check_run">检查</string>
+    <string name="health_check_checking">正在检查存档健康度\u2026</string>
+    <string name="health_check_healthy">\u2714 存档健康</string>
+    <string name="health_check_warnings">警告：</string>
+    <string name="health_check_errors">错误：</string>
+
+    <!-- Backups -->
+    <string name="backups_title">历史备份</string>
+    <string name="backups_view">查看备份</string>
+    <string name="backups_empty">暂无备份</string>
+    <string name="backups_empty_subtitle">每次同步前都会自动创建备份</string>
+    <string name="backups_restore">恢复</string>
+    <string name="backups_restore_title">恢复此备份？</string>
+    <string name="backups_restore_message">系统会先备份您当前的存档，然后再用此备份替换。</string>
+    <string name="backups_files">%1$d 个文件 \u2022 %2$s</string>
+    <string name="backups_days_behind">落后当前 %1$d 天</string>
+    <string name="backups_days_ahead">领先当前 %1$d 天</string>
+    <string name="backups_same_as_current">与当前进度相同</string>
+    <string name="backups_current_save">当前存档</string>
+    <string name="backups_no_metadata">无法读取存档元数据</string>
+
+    <!-- Mod Profiles -->
+    <string name="profiles_title">模组配置方案</string>
+    <string name="profiles_active">当前方案：%1$s</string>
+    <string name="profiles_save_current">保存当前配置</string>
+    <string name="profiles_save_title">保存配置方案</string>
+    <string name="profiles_save_message">将当前模组的启用/禁用状态保存为命名方案。</string>
+    <string name="profiles_save_hint">方案名称</string>
+    <string name="profiles_save_button">保存</string>
+    <string name="profiles_apply_confirm_title">应用此方案？</string>
+    <string name="profiles_apply_confirm_message">将自动启用/禁用模组以匹配“%1$s”方案。</string>
+    <string name="profiles_delete_title">删除方案？</string>
+    <string name="profiles_delete_message">确定删除“%1$s”方案？此操作无法撤销。</string>
+    <string name="profiles_delete_button">删除</string>
+
+    <!-- Save Viewer -->
+    <string name="save_viewer_button">查看存档详情</string>
+    <string name="save_viewer_title">存档查看器</string>
+    <string name="save_viewer_tab_farmer">农夫</string>
+    <string name="save_viewer_tab_relationships">好感度</string>
+    <string name="save_viewer_tab_animals">动物</string>
+    <string name="save_viewer_tab_bundles">收集包</string>
+    <string name="save_viewer_tab_museum">博物馆</string>
+    <string name="save_viewer_tab_crafting">制作</string>
+    <string name="save_viewer_favorite_thing">最喜欢的东西：%1$s</string>
+    <string name="save_viewer_money">金币</string>
+    <string name="save_viewer_total_earned">累计收入：%1$sg</string>
+    <string name="save_viewer_skills">技能等级</string>
+    <string name="save_viewer_skill_farming">耕种</string>
+    <string name="save_viewer_skill_mining">采矿</string>
+    <string name="save_viewer_skill_combat">战斗</string>
+    <string name="save_viewer_skill_foraging">采集</string>
+    <string name="save_viewer_skill_fishing">钓鱼</string>
+    <string name="save_viewer_no_relationships">暂无村民好感记录</string>
+    <string name="save_viewer_no_animals">暂无农场动物</string>
+    <string name="save_viewer_bundles_title">社区中心</string>
+    <string name="save_viewer_bundles_progress">已完成 %1$d / %2$d 个收集包</string>
+    <string name="save_viewer_bundles_none">未找到收集包数据</string>
+    <string name="save_viewer_museum_title">博物馆</string>
+    <string name="save_viewer_museum_progress">已捐赠 %1$d / %2$d 件物品</string>
+    <string name="save_viewer_crafting_recipes">制作配方（%1$d）</string>
+    <string name="save_viewer_cooking_recipes">烹饪食谱（%1$d）</string>
+    <string name="save_viewer_no_recipes">尚未学会任何配方</string>
+    <string name="save_viewer_times_crafted">\u00d7%1$d</string>
+    <string name="save_viewer_spouse">配偶：%1$s</string>
+    <string name="save_viewer_milestones">探索与角色属性</string>
+    <string name="save_viewer_stardrops">星之果实</string>
+    <string name="save_viewer_mine_level">矿井最深层</string>
+    <string name="save_viewer_walnuts">金色核桃</string>
+    <string name="save_viewer_energy_health">体力 / 生命</string>
+    <string name="save_viewer_skill_xp_max">满级</string>
+    <string name="save_viewer_skill_xp_next">距 Lv.%2$d 还差 %1$d XP</string>
+    <string name="save_viewer_filter_all">全部</string>
+    <string name="save_viewer_filter_missing">仅看缺失</string>
+    <string name="save_viewer_status_missing">缺失</string>
+    <string name="save_viewer_filter_completed">已完成</string>
+    <string name="save_viewer_filter_donated">已捐赠</string>
+    <string name="save_viewer_filter_marriageable">可结婚</string>
+    <string name="save_viewer_filter_max_hearts">满心</string>
+    <string name="save_viewer_filter_artifacts">古物</string>
+    <string name="save_viewer_filter_minerals">矿物</string>
+    <string name="save_viewer_filter_crafted">已制作</string>
+    <string name="save_viewer_filter_uncrafted">未制作</string>
+    <string name="save_viewer_mode_crafting">制作配方</string>
+    <string name="save_viewer_mode_cooking">烹饪食谱</string>
+    <string name="save_viewer_search_npc">搜索村民姓名…</string>
+    <string name="save_viewer_search_museum">搜索古物或矿物名称…</string>
+    <string name="save_viewer_search_recipe">搜索配方名称…</string>
+    <string name="save_viewer_bundle_reward">奖励：%1$s</string>
+    <string name="save_viewer_bundle_remaining">还差 %1$d 项</string>
+    <string name="save_viewer_bundle_done">已完成</string>
+    <string name="save_viewer_bundle_room_progress">%1$d / %2$d</string>
+    <string name="save_viewer_bundle_slot_progress">已放 %1$d / %2$d</string>
+    <string name="save_viewer_bundle_all_done">社区中心所有收集包已全部完成！</string>
+    <string name="save_viewer_joja_route_title">Joja 社区发展项目</string>
+    <string name="save_viewer_joja_route_desc">该存档已加入 Joja 超市会员路线。</string>
+    <string name="save_viewer_quality_silver">银星</string>
+    <string name="save_viewer_quality_gold">金星</string>
+    <string name="save_viewer_quality_iridium">铱星</string>
+    <string name="save_viewer_museum_artifacts_count">古物 %1$d/%2$d</string>
+    <string name="save_viewer_museum_minerals_count">矿物 %1$d/%2$d</string>
+    <string name="save_viewer_museum_modded">Mod 新增藏品</string>
+    <string name="save_viewer_museum_all_done">博物馆全部 95 件原版藏品已收集完毕！</string>
+    <string name="save_viewer_animal_summary">共 %1$d 只动物 · 分布在 %2$d 处畜舍</string>
+    <string name="save_viewer_animal_happiness">心情 %1$d%%</string>
+    <string name="save_viewer_recipe_summary">已制作 %1$d / %2$d 个已知配方</string>
+    <string name="save_viewer_cooking_summary">已烹饪 %1$d / %2$d 道已知食谱</string>
+    <string name="save_viewer_not_crafted">未制作</string>
+    <string name="save_viewer_no_matches">当前筛选条件下没有匹配项</string>
+    <string name="save_viewer_view_grid">图鉴网格</string>
+    <string name="save_viewer_view_list">详细列表</string>
+    <string name="save_viewer_tap_slot_hint">点击任意格子查看详情</string>
+
+    <!-- Widget -->
+    <string name="widget_title">星露谷同步</string>
+    <string name="widget_description">显示各存档的最近同步状态</string>
+    <string name="widget_no_syncs">暂无同步记录</string>
+
+    <!-- Mod Update Changelog -->
+    <string name="changelog_title">更新内容</string>
+
+    <!-- Export/Import Save Bundle -->
+    <string name="export_button">导出存档包</string>
+    <string name="export_exporting">正在打包\u2026</string>
+    <string name="export_error">导出失败：%1$s</string>
+    <string name="import_button">导入存档包</string>
+    <string name="import_preview_title">导入存档包</string>
+    <string name="import_preview_farmer">农夫：%1$s</string>
+    <string name="import_preview_farm">农场：%1$s</string>
+    <string name="import_preview_date">第 %3$d 年 %1$s %2$d 日</string>
+    <string name="import_preview_mods">包含 %1$d 个模组记录</string>
+    <string name="import_confirm">导入</string>
+    <string name="import_success">存档导入成功</string>
+    <string name="import_error">导入失败：%1$s</string>
+
+    <!-- Mod Associations -->
+    <string name="mod_mismatch_title">模组列表不一致</string>
+    <string name="mod_mismatch_missing">相比上次同步缺少：</string>
+    <string name="mod_mismatch_extra">相比上次同步新增：</string>
+    <string name="mod_mismatch_last_synced">上次同步：%1$s</string>
+    <string name="mod_mismatch_update">更新关联记录</string>
+    <string name="mod_mismatch_align">一键匹配存档模组</string>
+    <string name="mod_mismatch_aligned">已匹配存档模组（调整 %1$d 项）</string>
+    <string name="mod_mismatch_aligned_partial">已调整 %1$d 个模组；另有 %2$d 个未安装</string>
+
+    <!-- Mod config.json editor -->
+    <string name="mods_config_edit">编辑 config.json</string>
+    <string name="mods_config_title">编辑 config.json</string>
+    <string name="mods_config_format">格式化 JSON</string>
+    <string name="mods_config_restore_backup">还原备份</string>
+    <string name="mods_config_save">保存</string>
+
+    <!-- SMAPI Log Viewer -->
+    <string name="smapi_log_title">SMAPI 日志</string>
+    <string name="smapi_log_open_viewer">查看 SMAPI 日志</string>
+    <string name="smapi_log_not_found_title">未找到 SMAPI 日志</string>
+    <string name="smapi_log_not_found_desc">请先运行一次 Cinderbox 以生成 SMAPI-latest.txt。</string>
+    <string name="smapi_log_upload">上传至 smapi.io</string>
+    <string name="smapi_log_uploading">正在上传\u2026</string>
+    <string name="smapi_log_copy">复制</string>
+    <string name="smapi_log_copied">已复制 SMAPI 日志</string>
+    <string name="smapi_log_uploaded_title">已上传至 SMAPI 日志解析器</string>
+    <string name="smapi_log_copy_url">复制链接</string>
+    <string name="smapi_log_url_copied">已复制日志链接</string>
+    <string name="smapi_log_open_url">打开</string>
+    <string name="smapi_log_search_hint">搜索日志内容\u2026</string>
+    <string name="smapi_log_filter_all">全部（%1$d）</string>
+    <string name="smapi_log_filter_errors">错误（%1$d）</string>
+    <string name="smapi_log_filter_warnings">警告+错误（%1$d）</string>
+
+    <!-- Launch Cinderbox -->
+    <string name="launch_cinderbox">启动 Cinderbox</string>
+
+    <!-- GitHub release updates -->
+    <string name="github_update_available">发现新版本：v%1$s</string>
+    <string name="github_update_available_short">\u2192 v%1$s</string>
+    <string name="github_installed_version">已安装：v%1$s</string>
+
+    <!-- Auto-sync notification -->
+    <string name="notification_channel_sync">存档同步</string>
+    <string name="notification_auto_sync_channel_desc">后台存档同步监控</string>
+    <string name="notification_auto_sync_title">Cinderbox 伴侣</string>
+    <string name="notification_auto_sync_monitoring">正在监控星露谷物语\u2026</string>
+    <string name="notification_auto_sync_running">星露谷物语正在运行</string>
+    <string name="notification_auto_sync_game_closed">游戏已关闭，正在同步\u2026</string>
+    <string name="notification_auto_sync_no_saves">未找到本地存档</string>
+    <string name="notification_auto_sync_pushing">正在推送 %1$s\u2026</string>
+    <string name="notification_auto_sync_error">错误：%1$s</string>
+    <string name="notification_auto_sync_conflict">检测到冲突，需手动同步</string>
+    <string name="notification_auto_sync_last_result">监控中\u2026 最近：%1$s</string>
+    <string name="notification_auto_sync_failed">自动同步失败：%1$s</string>
+    <string name="notification_auto_sync_uploading">正在上传存档至 Steam 云端\u2026</string>
+
+    <!-- Storage permission dialog -->
+    <string name="storage_permission_title">需要存储权限</string>
+    <string name="storage_permission_description">读写存档文件需要“所有文件访问”权限，即将跳转至系统设置供您开启。</string>
+    <string name="storage_permission_grant">授予权限</string>
+
+    <!-- App update dialog -->
+    <string name="update_title">\u2191 发现新版本</string>
+    <string name="update_version_size">v%1$s  \u2022  %2$s</string>
+    <string name="update_whats_new">更新内容</string>
+    <string name="update_downloading">正在下载\u2026 %1$d%%</string>
+    <string name="update_cancel">取消</string>
+    <string name="update_skip_version">跳过此版本</string>
+    <string name="update_later">稍后</string>
+    <string name="update_retry">重试</string>
+    <string name="update_allow_installs">允许安装 \u2192</string>
+    <string name="update_button">立即更新 \u25B6</string>
+    <string name="update_error_network">下载更新时发生网络错误，请检查网络后重试。</string>
+    <string name="update_error_storage">存储空间不足，无法下载更新。</string>
+    <string name="update_error_http">下载更新失败（HTTP %1$d），请点击重试。</string>
+    <string name="update_error_unknown">下载失败，请点击重试。</string>
+
+    <!-- Settings: app update check -->
+    <string name="settings_update_check_title">检查应用更新</string>
+    <string name="settings_update_check_desc">登录时若发现新版本则弹出更新提示</string>
+    <string name="settings_cache_title">应用缓存</string>
+    <string name="settings_cache_size">图片缓存与临时文件：%1$s</string>
+    <string name="settings_cache_cleared">缓存已清理（剩余 %1$s）</string>
+    <string name="settings_clear_cache">清理缓存</string>
+    <string name="logs_none_available">暂无可分享的日志</string>
+    <string name="logs_share_chooser_title">分享 SDV Sync 诊断日志</string>
+    <string name="logs_copied_to_clipboard">日志已复制到剪贴板</string>
+    <string name="mods_bookmarks_tab">收藏 (%1$d)</string>
+    <string name="mods_bookmarks_empty">暂无收藏的 Mod，点击任意 Mod 右侧 ☆ 即可加入收藏。</string>
+    <string name="mods_sort_endorsements">按点赞</string>
+    <string name="mods_sort_downloads">按下载量</string>
+    <string name="mods_sort_updated">最近更新</string>
+    <string name="mods_category_all">全部分类</string>
+    <string name="mods_nexus_link_detected_title">检测到 Nexus Mod 链接</string>
+    <string name="mods_nexus_link_detected_id">Nexus Mod #%1$s</string>
+    <string name="mods_nexus_link_open">直达详情</string>
+    <string name="mods_dep_nexus_not_found">未找到 %1$s 对应的 Nexus 页面</string>
+    <string name="mods_dep_get_on_nexus">去 N 网安装</string>
+    <string name="smapi_diag_title">智能诊断（发现 %1$d 项问题）</string>
+    <string name="smapi_diag_collapse">收起</string>
+    <string name="smapi_diag_expand">展开</string>
+    <string name="smapi_diag_missing_dep">缺少前置 Mod：%1$s</string>
+    <string name="smapi_diag_incompatible">版本不兼容或已过旧</string>
+    <string name="smapi_diag_duplicate">检测到重复安装的副本</string>
+    <string name="smapi_diag_invalid_manifest">manifest.json 格式损坏</string>
+    <string name="smapi_diag_not_smapi">不是有效的 SMAPI Mod 目录</string>
+    <string name="smapi_diag_runtime_error">运行期报错（%1$d 次）</string>
+    <string name="smapi_diag_unknown">被 SMAPI 跳过加载</string>
+    <string name="smapi_diag_open_mod">查看该 Mod</string>
+    <string name="smapi_diag_install_dep">一键安装前置</string>
+    <string name="mods_config_mode_form">可视化表单</string>
+    <string name="mods_config_mode_json">JSON 源码</string>
+    <string name="profiles_export_bundle">导出配置包</string>
+    <string name="profiles_import_bundle">导入配置包</string>
+    <string name="profiles_export_chooser_title">分享 Mod 方案配置包</string>
+    <string name="profiles_import_result_title">已导入方案「%1$s」</string>
+    <string name="profiles_import_result_stats">启用 %1$d 个 \u2022 禁用 %2$d 个 \u2022 还原配置 %3$d 份</string>
+    <string name="profiles_import_missing_title">缺少的 Mod（%1$d 个）</string>
+    <string name="notification_auto_sync_cloud_newer_save">云端有更新的存档（%1$s），点击打开 App 手动拉取</string>
+    <string name="settings_auto_sync_trigger_shizuku">退出游戏即同步（Shizuku）</string>
+    <string name="settings_auto_sync_whitelist_label">参与自动同步的存档（白名单）</string>
+    <string name="settings_auto_sync_whitelist_all">全部存档</string>
+    <string name="settings_auto_sync_cloud_newer_note">自动同步仅自动上传本地更新的存档；检测到云端更新时仅发通知提醒，绝不静默覆盖本地存档。</string>
+    <string name="settings_launch_after_sync_title">同步完成后自动启动 Cinderbox</string>
+    <string name="settings_launch_after_sync_desc">手动拉取或上传成功后直接启动 Cinderbox 进入游戏</string>
+    <string name="widget_launch_cinderbox">启动 Cinderbox</string>
+    <string name="shortcut_launch_cinderbox_short">启动游戏</string>
+    <string name="shortcut_launch_cinderbox_long">启动 Cinderbox</string>
+    <string name="shortcut_mods_short">Mod 管理</string>
+    <string name="shortcut_mods_long">打开 Mod 管理</string>
+    <string name="shortcut_smapi_log_short">SMAPI 日志</string>
+    <string name="shortcut_smapi_log_long">SMAPI 智能诊断</string>
+    <string name="settings_theme_title">外观主题</string>
+    <string name="settings_theme_system">跟随系统</string>
+    <string name="settings_theme_light">日间羊皮纸</string>
+    <string name="settings_theme_dark">夜间矿洞</string>
+    <string name="season_banner_subtitle_spring">春季 · 樱花微风</string>
+    <string name="season_banner_subtitle_summer">夏季 · 晴空萤火</string>
+    <string name="season_banner_subtitle_fall">秋季 · 金枫丰收</string>
+    <string name="season_banner_subtitle_winter">冬季 · 星雪暖炉</string>
+    <string name="action_done">完成</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <!-- Allow cleartext HTTP only for known Steam CDN/service domains that may serve depot or cloud chunks over HTTP -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">steamcontent.com</domain>
+        <domain includeSubdomains="true">steamstatic.com</domain>
+        <domain includeSubdomains="true">steamserver.net</domain>
+        <domain includeSubdomains="true">steampowered.com</domain>
+        <domain includeSubdomains="true">steamcommunity.com</domain>
+        <domain includeSubdomains="true">steampipe.akamaized.net</domain>
+        <domain includeSubdomains="true">steamcdn-a.akamaihd.net</domain>
+    </domain-config>
+</network-security-config>

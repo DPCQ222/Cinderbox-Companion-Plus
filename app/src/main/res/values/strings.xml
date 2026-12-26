@@ -1,0 +1,833 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cinderbox Companion+</string>
+
+    <!-- Common actions -->
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_pull">Pull</string>
+    <string name="action_push">Push</string>
+
+    <!-- Login -->
+    <string name="login_brand_tagline">Stardew Valley Save Sync</string>
+    <string name="steam_device_name">Cinderbox Companion for Android</string>
+    <string name="login_title">Cinderbox Companion \u2014 Steam Login</string>
+    <string name="login_username_hint">Steam Username</string>
+    <string name="login_password_hint">Password</string>
+    <string name="login_button">Log In</string>
+    <string name="login_2fa_steam_guard">Enter your Steam Guard code</string>
+    <string name="login_2fa_email_prompt">Enter the code sent to your email</string>
+    <string name="login_2fa_label">Code</string>
+    <string name="login_2fa_submit">Submit Code</string>
+    <string name="login_2fa_incorrect">That code was not accepted. Enter a new Steam Guard code.</string>
+    <string name="login_device_confirmation_title">Approve the sign-in in Steam</string>
+    <string name="login_device_confirmation_prompt">Open the Steam mobile app and approve this sign-in. Then return here and continue.</string>
+    <string name="login_device_confirmation_continue">I’ve Approved It</string>
+    <string name="login_device_confirmation_use_code">Use a Steam Guard Code</string>
+    <string name="login_connecting">Connecting to Steam\u2026</string>
+    <string name="login_authenticating">Authenticating\u2026</string>
+    <string name="login_logging_in">Logging in\u2026</string>
+    <string name="login_qr_button">Sign in with QR Code</string>
+    <string name="login_or_divider">or</string>
+    <string name="login_show_password">Show password</string>
+    <string name="login_hide_password">Hide password</string>
+    <string name="login_qr_title">Scan with Steam Mobile App</string>
+    <string name="login_qr_instructions">Open the Steam app on your phone,\ntap the shield icon, then \&quot;Approve a sign-in\&quot;</string>
+    <string name="login_qr_content_description">Steam login QR code</string>
+    <string name="login_share_logs">Share Logs</string>
+    <string name="login_copy_logs">Copy Logs</string>
+    <string name="login_retry_saved_session">Retry Saved Session</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_title">Stardew Saves</string>
+    <string name="dashboard_no_saves">No saves found on Steam Cloud</string>
+    <string name="dashboard_pull">Pull from Steam</string>
+    <string name="dashboard_push">Push to Steam</string>
+    <string name="dashboard_refreshing">Refreshing\u2026</string>
+
+    <!-- Save info -->
+    <string name="save_year">Year %1$d</string>
+    <string name="save_season_spring">Spring</string>
+    <string name="save_season_summer">Summer</string>
+    <string name="save_season_fall">Fall</string>
+    <string name="save_season_winter">Winter</string>
+    <string name="save_season_unknown">Unknown</string>
+    <string name="save_day">Day %1$d</string>
+    <string name="save_display_date">%1$s %2$d, Year %3$d</string>
+    <string name="save_version">v%1$s</string>
+    <string name="save_farm_name">%1$s Farm</string>
+    <string name="save_play_time">%1$dh %2$dm</string>
+    <string name="save_status_cloud">Cloud only</string>
+    <string name="save_status_local">Local only</string>
+    <string name="save_status_synced">Synced</string>
+    <string name="save_status_conflict">Conflict</string>
+    <string name="save_status_cloud_newer">Cloud is newer</string>
+    <string name="save_status_local_newer">Local is newer</string>
+
+    <!-- Sync -->
+    <string name="sync_pulling">Downloading save\u2026</string>
+    <string name="sync_pushing">Uploading save\u2026</string>
+    <string name="sync_complete">Sync complete</string>
+    <string name="sync_failed">Sync failed: %1$s</string>
+    <string name="sync_conflict_title">Save Conflict</string>
+    <string name="sync_conflict_message">Cloud and local saves differ. Which version do you want to keep?</string>
+    <string name="sync_keep_cloud">Keep Cloud</string>
+    <string name="sync_keep_local">Keep Local</string>
+    <string name="sync_conflict_detected">Conflict detected</string>
+
+    <!-- Sync progress -->
+    <string name="sync_progress_downloading">Downloading from Steam Cloud\u2026</string>
+    <string name="sync_progress_downloading_file">Downloading file %1$d of %2$d\u2026</string>
+    <string name="sync_progress_backing_up">Backing up local save\u2026</string>
+    <string name="sync_progress_writing">Writing save to device\u2026</string>
+    <string name="sync_progress_reading">Reading local save\u2026</string>
+    <string name="sync_progress_checking_cloud">Checking Steam Cloud\u2026</string>
+    <string name="sync_progress_uploading">Uploading to Steam Cloud\u2026</string>
+    <string name="sync_progress_uploading_file">Uploading file %1$d of %2$d\u2026</string>
+    <string name="sync_progress_backing_up_cloud">Backing up cloud save\u2026</string>
+    <string name="sync_progress_backing_up_cloud_file">Backing up cloud file %1$d of %2$d\u2026</string>
+
+    <!-- Sync results -->
+    <string name="sync_pull_success">Save pulled successfully</string>
+    <string name="sync_pull_success_with_day">Save pulled successfully (%1$s)</string>
+    <string name="sync_push_success">Save pushed successfully</string>
+    <string name="sync_push_success_with_day">Save pushed successfully (%1$s)</string>
+    <string name="sync_already_in_sync">Already in sync</string>
+    <string name="sync_error_no_cloud_files">No files found on Steam Cloud for %1$s</string>
+    <string name="sync_error_invalid_download">Downloaded save is invalid: %1$s</string>
+    <string name="sync_error_local_newer">Local save is newer than cloud. Push first or use force pull.</string>
+    <string name="sync_error_write_failed">Failed to write save files to device</string>
+    <string name="sync_error_pull_failed">Pull failed: %1$s</string>
+    <string name="sync_error_no_local_files">No local save files found for %1$s</string>
+    <string name="sync_error_invalid_local">Local save is invalid: %1$s</string>
+    <string name="sync_error_cloud_newer">Cloud save is newer. Pull first or use force push.</string>
+    <string name="sync_error_push_failed">Push failed: %1$s</string>
+    <string name="sync_error_backup_failed">Failed to create backup before push: %1$s</string>
+    <string name="sync_error_save_in_progress">Save appears to be in progress (temp files found). Wait for the game to finish saving, then try again.</string>
+
+    <!-- Sync error UX -->
+    <string name="sync_error_title_no_cloud">No Cloud Save Found</string>
+    <string name="sync_error_desc_no_cloud">This save doesn\'t exist on Steam Cloud yet. You can push your local save to upload it.</string>
+    <string name="sync_error_title_invalid_download">Invalid Cloud Save</string>
+    <string name="sync_error_desc_invalid_download">The downloaded save data appears to be corrupted. Try again, and if it persists, the cloud save may be damaged.</string>
+    <string name="sync_error_title_write_failed">Can\'t Write Save Files</string>
+    <string name="sync_error_desc_write_failed">The app doesn\'t have permission to write to the save folder. Switch to the Cinderbox save location or select a folder manually.</string>
+    <string name="sync_error_title_network">Connection Error</string>
+    <string name="sync_error_desc_network">Could not reach Steam servers. Check your internet connection and try again.</string>
+    <string name="sync_error_title_no_local">No Local Save Found</string>
+    <string name="sync_error_desc_no_local">This save doesn\'t exist on your device. Pull from Steam Cloud first to download it.</string>
+    <string name="sync_error_title_save_in_progress">Game Is Still Saving</string>
+    <string name="sync_error_desc_save_in_progress">Temporary save files were detected. Close the game or wait for it to finish saving, then try again.</string>
+    <string name="sync_error_title_invalid_local">Local Save Is Invalid</string>
+    <string name="sync_error_desc_invalid_local">The local save data appears to be corrupted. Run a health check for more details.</string>
+    <string name="sync_error_title_backup_failed">Backup Failed</string>
+    <string name="sync_error_desc_backup_failed">A backup could not be created before syncing. This is a safety precaution — try again later.</string>
+    <string name="sync_error_title_local_newer">Local Save Is Newer</string>
+    <string name="sync_error_desc_local_newer">Your local save is more recent than the cloud version. Push your save instead, or force pull to overwrite it.</string>
+    <string name="sync_error_title_cloud_newer">Cloud Save Is Newer</string>
+    <string name="sync_error_desc_cloud_newer">The cloud save is more recent than your local version. Pull from cloud instead, or force push to overwrite it.</string>
+    <string name="sync_error_title_unknown">Sync Failed</string>
+    <string name="sync_error_desc_unknown">An unexpected error occurred. Check the details below and try again.</string>
+    <string name="sync_error_action_retry">Retry</string>
+    <string name="sync_error_action_cinderbox">Use Cinderbox Location</string>
+    <string name="sync_error_action_saf">Select Folder</string>
+    <string name="sync_error_action_settings">Settings</string>
+    <string name="sync_error_action_force_sync">Force Sync</string>
+    <string name="sync_error_action_health_check">Run Health Check</string>
+    <string name="sync_error_details_label">Details</string>
+
+    <!-- Sync confirmation -->
+    <string name="sync_confirm_pull_title">Replace local save?</string>
+    <string name="sync_confirm_pull_message">This save also exists on your device. Pulling will replace the local version with the Steam Cloud version.\n\nA backup of your local save will be created automatically.</string>
+    <string name="sync_confirm_push_title">Replace cloud save?</string>
+    <string name="sync_confirm_push_message">This save also exists on Steam Cloud. Pushing will replace the cloud version with your local version.\n\nA backup of the cloud save will be created automatically.</string>
+    <string name="sync_confirm_continue">Continue</string>
+
+    <!-- Conflict resolver -->
+    <string name="conflict_cloud_only">Save exists only on Steam Cloud</string>
+    <string name="conflict_local_only">Save exists only on device</string>
+    <string name="conflict_no_data">No save data</string>
+    <string name="conflict_cloud_ahead">Cloud is ahead (Day %1$d vs %2$d)</string>
+    <string name="conflict_device_ahead">Device is ahead (Day %1$d vs %2$d)</string>
+    <string name="conflict_in_sync">Saves appear to be in sync (Day %1$d)</string>
+    <string name="conflict_same_progress_differ">Same progress but saves differ</string>
+    <string name="conflict_version_warning">Cloud save is version %1$s but your game is %2$s. The save may not load. Update your game first.</string>
+
+    <!-- Sync Log -->
+    <string name="sync_log_title">Sync Log</string>
+    <string name="sync_log_empty">No sync history yet</string>
+    <string name="sync_log_clear">Clear log</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_language_title">Language</string>
+    <string name="settings_language_desc">Choose display language (applies immediately).</string>
+    <string name="settings_language_system">Follow System</string>
+    <string name="settings_language_zh_cn">简体中文</string>
+    <string name="settings_language_en">English</string>
+    <string name="settings_game_mode_title">Game Mode</string>
+    <string name="settings_cinderbox_mode">Cinderbox Mode</string>
+    <string name="settings_cinderbox_mode_desc">Saves are read from /StardewValley/desktop/Saves/ using All Files access, Root, or Shizuku.</string>
+    <string name="settings_cinderbox_mode_off_desc">Saves are read from the native Stardew Valley Android directory. Requires Root, Shizuku, or SAF file access.</string>
+    <string name="cinderbox_migrate_title">Move files to the new Cinderbox folder</string>
+    <string name="cinderbox_migrate_body">Cinderbox 0.8 stores Saves, Mods, and GameFiles under StardewValley/desktop/. Companion found leftover files in the old location. Move them now so they show up here and in Cinderbox.\n\nBack up your saves first if you have not already.</string>
+    <string name="cinderbox_migrate_move">Move files</string>
+    <string name="cinderbox_migrate_later">Later</string>
+    <string name="cinderbox_migrate_dont_ask">Don\'t ask again</string>
+    <string name="cinderbox_migrate_running">Moving files\u2026</string>
+    <string name="cinderbox_migrate_error">Could not move some files:\n%1$s</string>
+    <string name="cinderbox_migrate_conflicts">These folders already exist in the new location. Their old versions were left intact; no files inside them were merged:\n%1$s</string>
+    <string name="cinderbox_migrate_moved">Moved %1$s to StardewValley/desktop/.</string>
+    <string name="cinderbox_migrate_nothing">Nothing left to move.</string>
+    <string name="cinderbox_migrate_settings_title">Leftover files in the old Cinderbox folder</string>
+    <string name="cinderbox_migrate_settings_desc">Saves, Mods, or GameFiles are still under /StardewValley/ instead of /StardewValley/desktop/. Move them so Cinderbox 0.8 and this app use the same files.</string>
+    <string name="settings_file_access">File Access</string>
+    <string name="settings_file_access_current">Current: %1$s</string>
+    <string name="settings_file_access_available">Available: %1$s</string>
+    <string name="settings_file_access_root">Root</string>
+    <string name="settings_file_access_shizuku">Shizuku</string>
+    <string name="settings_file_access_all_files">All Files</string>
+    <string name="settings_file_access_saf">SAF</string>
+    <string name="settings_file_access_saf_staging">SAF (Staging)</string>
+    <string name="settings_file_access_manual">Manual</string>
+    <string name="settings_file_access_auto">Auto</string>
+    <string name="settings_file_access_choose">Preferred method</string>
+    <string name="settings_auto_sync_title">Auto Sync</string>
+    <string name="settings_auto_sync">Sync on game close</string>
+    <string name="settings_auto_sync_desc">Automatically push save when Stardew Valley exits</string>
+    <string name="settings_auto_sync_root_only">Requires root access. Not available on this device.</string>
+    <string name="settings_auto_sync_mode_switch">Automatic Upload</string>
+    <string name="settings_auto_sync_mode_manual_desc">Manual mode: saves only upload when you tap Push.</string>
+    <string name="settings_auto_sync_mode_auto_desc">Auto mode: automatically uploads newer local saves without overwriting conflicts.</string>
+    <string name="settings_auto_sync_trigger_label">Sync Trigger</string>
+    <string name="settings_auto_sync_trigger_periodic">Periodic (No Root)</string>
+    <string name="settings_auto_sync_trigger_root">On Game Close (Root)</string>
+    <string name="settings_auto_sync_interval_label">Sync Interval</string>
+    <string name="settings_auto_sync_interval_min">Every %1$d min</string>
+    <string name="settings_auto_sync_wifi_only">Only sync on Wi-Fi</string>
+    <string name="notification_auto_sync_conflict_save">Conflict on %1$s — open app to resolve manually</string>
+    <string name="settings_steam_account">Steam Account</string>
+    <string name="settings_logout">Log Out</string>
+    <string name="settings_backups_title">Cloud Backups</string>
+    <string name="settings_backups_description">A backup is created before every sync to protect your save data.</string>
+    <string name="settings_backups_count">Keep up to %1$d backups per save</string>
+    <string name="settings_about_title">About</string>
+    <string name="settings_about">Cinderbox Companion v%1$s</string>
+    <string name="settings_about_desc">Companion app for Cinderbox \u2014 sync saves, download game files, and manage mods.</string>
+    <string name="settings_cinderbox_version">Cinderbox: v%1$s</string>
+    <string name="settings_smapi_version">SMAPI: v%1$s</string>
+    <string name="settings_diagnostics_title">Diagnostics</string>
+    <string name="settings_share_logs">Share Logs</string>
+    <string name="settings_share_logs_desc">Export app logs for troubleshooting. Logs are sanitized to remove credentials.</string>
+
+    <!-- Settings - SAF -->
+    <string name="settings_saf_title">Storage Access Framework</string>
+    <string name="settings_saf_configured">Save directory access configured.</string>
+    <string name="settings_saf_revoke">Revoke Access</string>
+    <string name="settings_saf_instructions">Grant access to Stardew Valley saves without root or Shizuku. Navigate to: Android > data > com.chucklefish.stardewvalley > files > Saves</string>
+    <string name="settings_saf_select">Select Save Directory</string>
+    <string name="settings_saf_staging_configured">Staging directory configured. Saves will be read/written here.</string>
+    <string name="settings_saf_staging_instructions">On Android 14+, direct access may be blocked. Pick any folder as a staging area \u2014 you\'ll manually copy saves between it and the game directory.</string>
+
+    <!-- Staging mode -->
+    <string name="staging_mode_title">Staging Mode</string>
+    <string name="staging_mode_description">Saves sync to a staging folder. Copy saves between this folder and the game directory using a file manager.</string>
+    <string name="staging_pull_reminder">Save downloaded to staging folder. Copy it to:\nAndroid/data/com.chucklefish.stardewvalley/files/Saves/</string>
+    <string name="staging_push_reminder">Copy your save from the game directory into the staging folder before pushing.</string>
+
+    <!-- Settings - All Files Access -->
+    <string name="settings_all_files_title">All Files Access</string>
+    <string name="settings_all_files_description">Grant full file access to read Stardew Valley saves directly. Works on many devices without root or Shizuku.</string>
+    <string name="settings_all_files_grant">Grant Permission</string>
+    <string name="settings_all_files_granted">All Files access is active.</string>
+    <string name="settings_all_files_no_access">Permission granted, but your device still restricts access to the save directory. Try Shizuku or SAF instead.</string>
+
+    <!-- Settings - Shizuku -->
+    <string name="settings_shizuku_title">Shizuku (non-root file access)</string>
+    <string name="settings_shizuku_not_installed">Shizuku app not installed. Install from Play Store or GitHub.</string>
+    <string name="settings_shizuku_not_running">Shizuku is installed but not running. Start it via ADB or wireless debugging.</string>
+    <string name="settings_shizuku_grant_prompt">Shizuku is running. Grant permission to enable file access.</string>
+    <string name="settings_shizuku_grant_permission">Grant Permission</string>
+    <string name="settings_shizuku_ready">Shizuku is ready.</string>
+    <string name="settings_shizuku_connect">Connect File Service</string>
+
+    <!-- Errors -->
+    <string name="error_not_connected">Not connected to Steam. Please go back and log in.</string>
+    <string name="error_load_saves_failed">Failed to load saves: %1$s</string>
+    <string name="error_no_internet">No internet connection</string>
+    <string name="error_steam_connection">Could not connect to Steam. Please try again.</string>
+    <string name="error_steam_disconnected_login">Steam disconnected during login. Please try again.</string>
+    <string name="error_clock_invalid">Your device date and time are incorrect. Please enable automatic date/time in Settings.</string>
+    <string name="error_auth_failed_generic">Steam authentication failed. Check your credentials and try again.</string>
+    <string name="error_auth_failed_with_code">Steam authentication failed (%1$s). Please try again.</string>
+    <string name="error_steam_rate_limit">Too many login attempts. Wait a few minutes before trying again.</string>
+    <string name="error_steam_service_unavailable">Steam servers are temporarily unavailable. Please try again shortly.</string>
+    <string name="error_steam_timeout">Connection to Steam timed out. Check your network or proxy and try again.</string>
+    <string name="error_steam_account_restricted">This Steam account is currently disabled or locked.</string>
+    <string name="error_email_code_mismatch">Invalid email verification code.</string>
+    <string name="error_qr_expired">QR login expired. Try again.</string>
+    <string name="error_qr_failed_generic">QR login failed. Please try again.</string>
+    <string name="error_steamguard_email">Steam Guard email code required</string>
+    <string name="error_steamguard_mobile">Steam Guard mobile code required</string>
+    <string name="error_invalid_password">Invalid password or expired token</string>
+    <string name="error_2fa_mismatch">Invalid 2FA code</string>
+    <string name="error_session_expired">Session expired, please log in again</string>
+    <string name="error_file_access">Cannot access save files. Check file access settings.</string>
+    <string name="error_sdv_not_installed">Stardew Valley is not installed</string>
+    <string name="error_save_corrupt">Save file appears corrupt</string>
+    <string name="error_version_mismatch">Warning: Cloud save version (%1$s) may not be compatible with your game version</string>
+
+    <!-- Game Download -->
+    <string name="download_title">Download Game</string>
+    <string name="download_app_name">Stardew Valley</string>
+    <string name="download_app_id">App ID: 413150</string>
+    <string name="download_section_version">Version</string>
+    <string name="download_section_platform">Platform</string>
+    <string name="download_section_location">Download Location</string>
+    <string name="download_branch_password">Branch Password</string>
+    <string name="download_install_path">Install path</string>
+    <string name="download_change_folder">Change Folder</string>
+    <string name="download_done">Done</string>
+    <string name="download_button">Download Stardew Valley</string>
+    <string name="download_preparing">Preparing download\u2026</string>
+    <string name="download_downloading">Downloading\u2026</string>
+    <string name="download_complete">Download complete!</string>
+    <string name="download_complete_desc">Game files saved to:\n%1$s</string>
+    <string name="download_again">Download Again</string>
+    <string name="download_error">Download failed</string>
+    <string name="download_cancelled">Download cancelled</string>
+    <string name="download_notification_channel">Game Download</string>
+    <string name="download_notification_channel_desc">Game download progress</string>
+    <string name="download_notification_title">Downloading Stardew Valley</string>
+    <string name="download_notification_progress">%1$d%% \u2014 %2$s</string>
+    <string name="download_notification_error">Error: %1$s</string>
+    <string name="download_notification_failed">Download failed: %1$s</string>
+    <string name="download_error_no_licenses">No Steam licenses available. Please ensure you own the game.</string>
+    <string name="download_error_unknown">Unknown error</string>
+    <string name="download_error_load_branches">Failed to load branches: %1$s</string>
+    <string name="download_error_no_directory">Please set an install directory</string>
+    <string name="download_error_password_required">This branch requires a password</string>
+    <string name="download_branch_build">Build %1$d</string>
+    <string name="download_branch_build_date">Build %1$d \u2022 %2$s</string>
+    <string name="download_platform_windows">Windows</string>
+    <string name="download_platform_macos">macOS</string>
+    <string name="download_platform_linux">Linux</string>
+    <string name="download_verify_toggle">Verify files after download</string>
+    <string name="download_verify_desc">Reads back all files to confirm disk integrity</string>
+    <string name="download_verifying">Verifying files\u2026</string>
+    <string name="download_verify_progress">%1$d / %2$d files verified</string>
+    <string name="download_verify_passed">All %1$d files verified successfully</string>
+    <string name="download_verify_failed">Verification failed for %1$d file(s)</string>
+    <string name="download_notification_verifying">Verifying files\u2026 %1$d%%</string>
+
+    <!-- Cinderbox App -->
+    <string name="cinderbox_section_title">Cinderbox App</string>
+    <string name="cinderbox_section_desc">Download and install the Cinderbox APK to run modded Stardew Valley on Android. This is required before setting up game files or SMAPI.</string>
+    <string name="cinderbox_download_button">Download Cinderbox</string>
+    <string name="cinderbox_update_button">Update Cinderbox</string>
+    <string name="cinderbox_downloading">Downloading Cinderbox\u2026</string>
+    <string name="cinderbox_download_progress">%1$s / %2$s</string>
+    <string name="cinderbox_download_complete">Download complete!</string>
+    <string name="cinderbox_download_complete_desc">Cinderbox APK is ready to install.</string>
+    <string name="cinderbox_install_button">Install Cinderbox</string>
+    <string name="cinderbox_download_again">Download Again</string>
+    <string name="cinderbox_download_error">Download failed: %1$s</string>
+    <string name="cinderbox_install_permission_title">Permission Required</string>
+    <string name="cinderbox_install_permission_desc">Android requires you to allow installing apps from this source. Tap the button below to open settings, then enable the toggle.</string>
+    <string name="cinderbox_grant_permission">Grant Permission</string>
+
+    <!-- Cinderbox Wizard -->
+    <string name="wizard_setup_title">What\'s your setup?</string>
+    <string name="wizard_cinderbox_option">I\'m using Cinderbox</string>
+    <string name="wizard_cinderbox_desc">Modded Stardew Valley for Android. Recommended for most users.</string>
+    <string name="wizard_other_option">Other (Winlator, etc.)</string>
+    <string name="wizard_other_desc">Skip Cinderbox setup and download game files directly.</string>
+    <string name="wizard_permissions_title">Permissions Needed</string>
+    <string name="wizard_storage_permission">Storage Access</string>
+    <string name="wizard_storage_permission_desc">Needed to manage game files on your device.</string>
+    <string name="wizard_install_permission">Install Apps</string>
+    <string name="wizard_install_permission_desc">Needed to install the Cinderbox APK.</string>
+    <string name="wizard_grant_button">Grant</string>
+    <string name="wizard_granted">Granted</string>
+    <string name="wizard_download_title">Downloading Cinderbox</string>
+    <string name="wizard_install_title">Install Cinderbox</string>
+    <string name="wizard_install_desc">Tap the button below to launch the installer. Once it\'s done, come back here.</string>
+    <string name="wizard_install_button">Install APK</string>
+    <string name="wizard_installed_button">I\'ve installed it</string>
+    <string name="wizard_verify_title">Launch Cinderbox Once</string>
+    <string name="wizard_verify_desc">Open Cinderbox once to let it create its folders, then come back here.</string>
+    <string name="wizard_check_again">Check Again</string>
+    <string name="wizard_skip">Skip</string>
+    <string name="wizard_ready_title">You\'re all set!</string>
+    <string name="wizard_ready_desc">Cinderbox is ready. Tap below to start downloading Stardew Valley.</string>
+    <string name="wizard_start_download">Start Download</string>
+
+    <!-- SMAPI Setup -->
+    <string name="smapi_setup_title">SMAPI Setup</string>
+    <string name="smapi_setup_desc">Download and extract SMAPI internals to your device. Required for running mods with Cinderbox.</string>
+    <string name="smapi_extract_button">Extract SMAPI Internals</string>
+    <string name="smapi_download_extract_button">Download &amp; Extract SMAPI</string>
+    <string name="smapi_update_button">Update SMAPI</string>
+    <string name="smapi_downloading">Downloading SMAPI\u2026</string>
+    <string name="smapi_download_progress">%1$s / %2$s</string>
+    <string name="smapi_extracting">Extracting SMAPI\u2026</string>
+    <string name="smapi_extract_progress">%1$d / %2$d files extracted</string>
+    <string name="smapi_extract_success">SMAPI setup complete!</string>
+    <string name="smapi_extract_success_desc">%1$d files extracted to /StardewValley/smapi-internal/</string>
+    <string name="smapi_extract_error">SMAPI extraction had errors: %1$s</string>
+    <string name="smapi_extract_again">Extract Again</string>
+
+    <!-- Cinderbox copy -->
+    <string name="cinderbox_copy_button">Copy to Cinderbox</string>
+    <string name="cinderbox_copying">Copying to Cinderbox\u2026</string>
+    <string name="cinderbox_copy_progress">%1$d / %2$d files copied</string>
+    <string name="cinderbox_copy_success">Cinderbox ready! %1$d files set up.</string>
+    <string name="cinderbox_copy_failed">Copy failed for %1$d file(s):</string>
+    <string name="cinderbox_copy_retry">Retry Copy to Cinderbox</string>
+    <string name="cinderbox_error_unknown">Unknown copy error</string>
+
+    <!-- Bottom navigation tabs -->
+    <string name="tab_saves">Saves</string>
+    <string name="tab_mods">Mods</string>
+    <string name="tab_download">Download</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Mod Manager -->
+    <string name="mods_title">Mods</string>
+    <string name="mods_empty_title">No mods installed</string>
+    <string name="mods_empty_subtitle">Browse Nexus Mods or import a ZIP file to get started</string>
+    <string name="mods_browse_button">Browse Mods</string>
+    <string name="mods_import_button">Import ZIP</string>
+    <string name="mods_import">Import Mod</string>
+    <string name="mods_update_banner">%1$d mod(s) have updates available</string>
+    <string name="mods_update_single">1 mod has an update available</string>
+    <string name="mods_checking_updates">Checking for updates\u2026</string>
+    <string name="mods_up_to_date">Up to date</string>
+    <string name="mods_update_available">Update available</string>
+    <string name="mods_disabled">Disabled</string>
+    <string name="mods_enabled">Enabled</string>
+    <string name="mods_smapi_mod">SMAPI Mod</string>
+    <string name="mods_content_pack">Content Pack</string>
+    <string name="mods_installed">Installed</string>
+    <string name="mods_not_installed">Not installed</string>
+    <string name="mods_install">Install</string>
+    <string name="mods_update">Update</string>
+    <string name="mods_reinstall">Reinstall</string>
+    <string name="mods_remove">Remove Mod</string>
+    <string name="mods_remove_confirm_title">Remove %1$s?</string>
+    <string name="mods_remove_confirm_message">This will permanently delete this mod from the Mods folder.</string>
+    <string name="mods_remove_confirm">Remove</string>
+    <string name="mods_enable">Enable</string>
+    <string name="mods_disable">Disable</string>
+    <string name="mods_check_update">Check for Update</string>
+    <string name="mods_folder_size">Folder size: %1$s</string>
+    <string name="mods_installed_on">Installed: %1$s</string>
+    <string name="mods_unique_id">Unique ID: %1$s</string>
+    <string name="mods_version">Version: %1$s</string>
+    <string name="mods_author">By %1$s</string>
+    <string name="mods_entry_dll">Entry DLL: %1$s</string>
+    <string name="mods_content_pack_for">Content pack for: %1$s</string>
+    <string name="mods_min_api_version">Minimum SMAPI: %1$s</string>
+    <string name="mods_update_keys">Update keys: %1$s</string>
+    <string name="mods_folder_path">Folder: %1$s</string>
+    <string name="mods_dependencies">Dependencies</string>
+    <string name="mods_dependency_required">Required</string>
+    <string name="mods_dependency_optional">Optional</string>
+    <string name="mods_details">Details</string>
+    <string name="mods_info">Info</string>
+    <string name="mods_actions">Actions</string>
+    <string name="mods_no_description">No description available</string>
+    <string name="mods_update_available_version">Update: v%1$s → v%2$s</string>
+    <string name="mods_view_update">View Update</string>
+    <string name="mods_view_on_nexus">View on Nexus</string>
+    <string name="mods_check_for_update">Check for Update</string>
+    <string name="mods_checking_update">Checking\u2026</string>
+    <string name="mods_up_to_date_single">Mod is up to date</string>
+    <string name="mods_search_installed_hint">Search installed mods\u2026</string>
+    <string name="mods_filter_all">All</string>
+    <string name="mods_filter_enabled">Enabled</string>
+    <string name="mods_filter_disabled">Disabled</string>
+    <string name="mods_filter_has_update">Has Update</string>
+    <string name="mods_filter_has_issues">Issues (%1$d)</string>
+    <string name="mods_compat_broken">Broken</string>
+    <string name="mods_compat_obsolete">Obsolete</string>
+    <string name="mods_compat_unofficial">Unofficial fix</string>
+    <string name="mods_diag_missing_deps">Missing %1$d dep(s)</string>
+    <string name="mods_diag_disabled_deps">%1$d dep(s) disabled</string>
+    <string name="mods_diag_duplicate_id">Duplicate ID</string>
+    <string name="mods_update_all_button">Update All (%1$d)</string>
+    <string name="mods_updating_all">Queuing updates\u2026</string>
+    <string name="mods_update_all_queued">Queued %1$d mod update(s)</string>
+    <string name="mods_update_all_partial">Queued %1$d update(s); %2$d require browser download</string>
+    <string name="mods_update_all_manual_needed">%1$d mod(s) require manual/NXM download on Nexus</string>
+    <string name="mods_manual_updates_title">Browser Download Required</string>
+    <string name="mods_manual_updates_desc">Free Nexus accounts or external sources require opening the mod page. Tap \"Mod Manager Download\" to queue automatically.</string>
+    <string name="mods_manual_updates_open">Open</string>
+    <string name="mods_batch_selected_count">%1$d selected</string>
+    <string name="mods_batch_select_all">Select All</string>
+    <string name="mods_batch_enabled">Enabled %1$d mod(s)</string>
+    <string name="mods_batch_disabled">Disabled %1$d mod(s)</string>
+    <string name="mods_batch_removed">Removed %1$d mod(s)</string>
+    <string name="mods_batch_delete_title">Remove selected mods?</string>
+    <string name="mods_batch_delete_message">This will permanently delete %1$d selected mod(s) from the Mods folder.</string>
+    <string name="mods_sort_name">Name</string>
+    <string name="mods_sort_author">Author</string>
+    <string name="mods_sort_status">Status</string>
+    <string name="mods_no_matching">No matching mods</string>
+
+    <!-- Mod Browse -->
+    <string name="mods_browse_title">Browse Mods</string>
+    <string name="mods_search_hint">Search mods\u2026</string>
+    <string name="mods_search_minimum_characters">Enter at least 2 characters to search</string>
+    <string name="mods_trending">Trending</string>
+    <string name="mods_latest">Latest</string>
+    <string name="mods_recently_updated">Recently Updated</string>
+    <string name="mods_no_results">No mods found</string>
+    <string name="mods_load_more">Load More</string>
+    <string name="mods_downloads">%1$s downloads</string>
+    <string name="mods_endorsements">%1$s endorsements</string>
+
+    <!-- Nexus API key -->
+    <string name="mods_api_key_title">Nexus Mods API Key</string>
+    <string name="mods_api_key_description">A free Nexus Mods API key is required to browse and download mods. Create an account on nexusmods.com, then go to your API keys page to generate one.</string>
+    <string name="mods_api_key_hint">API key</string>
+    <string name="mods_api_key_save">Save</string>
+    <string name="mods_api_key_get">Get your free API key →</string>
+    <string name="mods_api_key_valid">API key validated</string>
+    <string name="mods_api_key_invalid">Invalid API key</string>
+    <string name="mods_api_key_validation_failed">Could not validate the API key. Please try again.</string>
+    <string name="mods_api_key_remove">Remove API Key</string>
+    <string name="mods_api_key_replace">Replace API Key</string>
+
+    <!-- Settings - Mods -->
+    <string name="settings_mods_title">Mods</string>
+    <string name="settings_nexus_key_configured">Nexus Mods API key configured</string>
+    <string name="settings_nexus_key_change">Change</string>
+    <string name="settings_nexus_key_remove">Remove</string>
+    <string name="settings_nexus_key_change_title">Change API Key</string>
+
+    <!-- Mod Detail -->
+    <string name="mods_detail_files">Files</string>
+    <string name="mods_detail_description">Description</string>
+    <string name="mods_detail_last_updated">Last updated: %1$s</string>
+    <string name="mods_detail_file_size">%1$s</string>
+    <string name="mods_detail_main_file">Main file</string>
+    <string name="mods_detail_optional">Optional</string>
+    <string name="mods_detail_old_version">Old version</string>
+
+    <!-- Mod download -->
+    <string name="mods_download_notification_channel">Mod Download</string>
+    <string name="mods_download_notification_channel_desc">Mod download progress</string>
+    <string name="mods_download_notification_title">Downloading mod</string>
+    <string name="mods_download_downloading">Downloading %1$s\u2026</string>
+    <string name="mods_download_downloading_queued">Downloading %1$s (%2$d queued)\u2026</string>
+    <string name="mods_download_extracting">Extracting\u2026</string>
+    <string name="mods_download_installing">Installing\u2026</string>
+    <string name="mods_download_complete">%1$s installed successfully</string>
+    <string name="mods_download_failed">Failed to install mod: %1$s</string>
+    <string name="mods_download_in_browser">Download in Browser</string>
+    <string name="mods_open_nexus">Open Nexus Website</string>
+
+    <!-- NXM download -->
+    <string name="nxm_starting_download">Starting mod download\u2026</string>
+    <string name="nxm_download_failed">Download failed: %1$s</string>
+    <string name="nxm_invalid_link">Invalid NXM download link</string>
+
+    <!-- Mod install errors -->
+    <string name="mods_error_no_manifest">No manifest.json found in archive</string>
+    <string name="mods_error_extract_failed">Failed to extract archive: %1$s</string>
+    <string name="mods_error_copy_failed">Failed to copy mod files: %1$s</string>
+    <string name="mods_error_mods_dir_inaccessible">Cannot access Mods directory</string>
+    <string name="mods_error_api_key_required">A Nexus API key is required to browse mods</string>
+    <string name="mods_error_api_key_rejected">Nexus rejected this API key. Replace it with a valid key.</string>
+    <string name="mods_error_load_failed">Failed to load mods</string>
+    <string name="mods_error_load_more_failed">Could not load more mods</string>
+    <string name="mods_error_rate_limited">Nexus API rate limit reached. Please try again later.</string>
+    <string name="mods_error_network">Network error. Check your connection.</string>
+    <string name="mods_error_search_failed">Search failed</string>
+    <string name="mods_error_service_unavailable">Nexus Mods is temporarily unavailable. Please try again later.</string>
+    <string name="mods_error_incompatible_response">Nexus Mods returned an unsupported response. Check for an app update and try again later.</string>
+
+    <!-- Health Check -->
+    <string name="health_check_title">Save Health</string>
+    <string name="health_check_run">Check</string>
+    <string name="health_check_checking">Checking save health\u2026</string>
+    <string name="health_check_healthy">\u2714 Save is healthy</string>
+    <string name="health_check_warnings">Warnings:</string>
+    <string name="health_check_errors">Errors:</string>
+
+    <!-- Backups -->
+    <string name="backups_title">Backups</string>
+    <string name="backups_view">View Backups</string>
+    <string name="backups_empty">No backups yet</string>
+    <string name="backups_empty_subtitle">Backups are created automatically before each sync</string>
+    <string name="backups_restore">Restore</string>
+    <string name="backups_restore_title">Restore backup?</string>
+    <string name="backups_restore_message">Your current save will be backed up first, then replaced with this backup.</string>
+    <string name="backups_files">%1$d files \u2022 %2$s</string>
+    <string name="backups_days_behind">%1$d day(s) behind current</string>
+    <string name="backups_days_ahead">%1$d day(s) ahead of current</string>
+    <string name="backups_same_as_current">Same progress as current</string>
+    <string name="backups_current_save">Current Save</string>
+    <string name="backups_no_metadata">Could not read save metadata</string>
+
+    <!-- Mod Profiles -->
+    <string name="profiles_title">Profiles</string>
+    <string name="profiles_active">Active: %1$s</string>
+    <string name="profiles_save_current">Save Current</string>
+    <string name="profiles_save_title">Save Profile</string>
+    <string name="profiles_save_message">Save the current enabled/disabled mod configuration as a named profile.</string>
+    <string name="profiles_save_hint">Profile name</string>
+    <string name="profiles_save_button">Save</string>
+    <string name="profiles_apply_confirm_title">Apply profile?</string>
+    <string name="profiles_apply_confirm_message">This will enable/disable mods to match the \"%1$s\" profile.</string>
+    <string name="profiles_delete_title">Delete profile?</string>
+    <string name="profiles_delete_message">Delete the \"%1$s\" profile? This cannot be undone.</string>
+    <string name="profiles_delete_button">Delete</string>
+
+    <!-- Save Viewer -->
+    <string name="save_viewer_button">View Save</string>
+    <string name="save_viewer_title">Save Viewer</string>
+    <string name="save_viewer_tab_farmer">Farmer</string>
+    <string name="save_viewer_tab_relationships">Friends</string>
+    <string name="save_viewer_tab_animals">Animals</string>
+    <string name="save_viewer_tab_bundles">Bundles</string>
+    <string name="save_viewer_tab_museum">Museum</string>
+    <string name="save_viewer_tab_crafting">Crafting</string>
+    <string name="save_viewer_favorite_thing">Favorite thing: %1$s</string>
+    <string name="save_viewer_money">Gold</string>
+    <string name="save_viewer_total_earned">Total earned: %1$sg</string>
+    <string name="save_viewer_skills">Skills</string>
+    <string name="save_viewer_skill_farming">Farming</string>
+    <string name="save_viewer_skill_mining">Mining</string>
+    <string name="save_viewer_skill_combat">Combat</string>
+    <string name="save_viewer_skill_foraging">Foraging</string>
+    <string name="save_viewer_skill_fishing">Fishing</string>
+    <string name="save_viewer_no_relationships">No relationships yet</string>
+    <string name="save_viewer_no_animals">No farm animals yet</string>
+    <string name="save_viewer_bundles_title">Community Center</string>
+    <string name="save_viewer_bundles_progress">%1$d / %2$d bundles completed</string>
+    <string name="save_viewer_bundles_none">No bundle data found</string>
+    <string name="save_viewer_museum_title">Museum</string>
+    <string name="save_viewer_museum_progress">%1$d / %2$d items donated</string>
+    <string name="save_viewer_crafting_recipes">Crafting Recipes (%1$d)</string>
+    <string name="save_viewer_cooking_recipes">Cooking Recipes (%1$d)</string>
+    <string name="save_viewer_no_recipes">No recipes learned yet</string>
+    <string name="save_viewer_times_crafted">\u00d7%1$d</string>
+    <string name="save_viewer_spouse">Spouse: %1$s</string>
+    <string name="save_viewer_milestones">Exploration &amp; Stats</string>
+    <string name="save_viewer_stardrops">Stardrops</string>
+    <string name="save_viewer_mine_level">Deepest Mine</string>
+    <string name="save_viewer_walnuts">Golden Walnuts</string>
+    <string name="save_viewer_energy_health">Energy / Health</string>
+    <string name="save_viewer_skill_xp_max">MAX</string>
+    <string name="save_viewer_skill_xp_next">%1$d XP to Lv.%2$d</string>
+    <string name="save_viewer_filter_all">All</string>
+    <string name="save_viewer_filter_missing">Missing</string>
+    <string name="save_viewer_status_missing">Missing</string>
+    <string name="save_viewer_filter_completed">Completed</string>
+    <string name="save_viewer_filter_donated">Donated</string>
+    <string name="save_viewer_filter_marriageable">Marriageable</string>
+    <string name="save_viewer_filter_max_hearts">Max Hearts</string>
+    <string name="save_viewer_filter_artifacts">Artifacts</string>
+    <string name="save_viewer_filter_minerals">Minerals</string>
+    <string name="save_viewer_filter_crafted">Crafted</string>
+    <string name="save_viewer_filter_uncrafted">Uncrafted</string>
+    <string name="save_viewer_mode_crafting">Crafting</string>
+    <string name="save_viewer_mode_cooking">Cooking</string>
+    <string name="save_viewer_search_npc">Search villager…</string>
+    <string name="save_viewer_search_museum">Search artifact or mineral…</string>
+    <string name="save_viewer_search_recipe">Search recipe…</string>
+    <string name="save_viewer_bundle_reward">Reward: %1$s</string>
+    <string name="save_viewer_bundle_remaining">%1$d needed</string>
+    <string name="save_viewer_bundle_done">Done</string>
+    <string name="save_viewer_bundle_room_progress">%1$d / %2$d</string>
+    <string name="save_viewer_bundle_slot_progress">%1$d / %2$d slots</string>
+    <string name="save_viewer_bundle_all_done">All Community Center bundles completed!</string>
+    <string name="save_viewer_joja_route_title">Joja Community Development</string>
+    <string name="save_viewer_joja_route_desc">This save joined JojaMart Membership.</string>
+    <string name="save_viewer_quality_silver">Silver</string>
+    <string name="save_viewer_quality_gold">Gold</string>
+    <string name="save_viewer_quality_iridium">Iridium</string>
+    <string name="save_viewer_museum_artifacts_count">Artifacts %1$d/%2$d</string>
+    <string name="save_viewer_museum_minerals_count">Minerals %1$d/%2$d</string>
+    <string name="save_viewer_museum_modded">Modded Donation</string>
+    <string name="save_viewer_museum_all_done">Museum collection complete!</string>
+    <string name="save_viewer_animal_summary">%1$d animals across %2$d buildings</string>
+    <string name="save_viewer_animal_happiness">Mood %1$d%%</string>
+    <string name="save_viewer_recipe_summary">Crafted %1$d / %2$d known</string>
+    <string name="save_viewer_cooking_summary">Cooked %1$d / %2$d known</string>
+    <string name="save_viewer_not_crafted">Not crafted</string>
+    <string name="save_viewer_no_matches">No items match current filter</string>
+    <string name="save_viewer_view_grid">Grid</string>
+    <string name="save_viewer_view_list">List</string>
+    <string name="save_viewer_tap_slot_hint">Tap any slot to inspect</string>
+
+    <!-- Widget -->
+    <string name="widget_title">Stardew Sync</string>
+    <string name="widget_description">Shows last sync status for each save</string>
+    <string name="widget_no_syncs">No syncs yet</string>
+
+    <!-- Mod Update Changelog -->
+    <string name="changelog_title">What\'s new</string>
+
+    <!-- Export/Import Save Bundle -->
+    <string name="export_button">Export Save</string>
+    <string name="export_exporting">Creating bundle\u2026</string>
+    <string name="export_error">Export failed: %1$s</string>
+    <string name="import_button">Import Save</string>
+    <string name="import_preview_title">Import Save Bundle</string>
+    <string name="import_preview_farmer">Farmer: %1$s</string>
+    <string name="import_preview_farm">Farm: %1$s</string>
+    <string name="import_preview_date">%1$s %2$d, Year %3$d</string>
+    <string name="import_preview_mods">%1$d mods included</string>
+    <string name="import_confirm">Import</string>
+    <string name="import_success">Save imported successfully</string>
+    <string name="import_error">Import failed: %1$s</string>
+
+    <!-- Mod Associations -->
+    <string name="mod_mismatch_title">Mod Mismatch</string>
+    <string name="mod_mismatch_missing">Missing since last sync:</string>
+    <string name="mod_mismatch_extra">New since last sync:</string>
+    <string name="mod_mismatch_last_synced">Last synced: %1$s</string>
+    <string name="mod_mismatch_update">Update Association</string>
+    <string name="mod_mismatch_align">Match Save Mods</string>
+    <string name="mod_mismatch_aligned">Aligned mods to save (%1$d changed)</string>
+    <string name="mod_mismatch_aligned_partial">Aligned %1$d mod(s); %2$d not installed</string>
+
+    <!-- Mod config.json editor -->
+    <string name="mods_config_edit">Edit config.json</string>
+    <string name="mods_config_title">Edit config.json</string>
+    <string name="mods_config_format">Format JSON</string>
+    <string name="mods_config_restore_backup">Restore Backup</string>
+    <string name="mods_config_save">Save</string>
+
+    <!-- SMAPI Log Viewer -->
+    <string name="smapi_log_title">SMAPI Logs</string>
+    <string name="smapi_log_open_viewer">SMAPI Logs</string>
+    <string name="smapi_log_not_found_title">No SMAPI log found</string>
+    <string name="smapi_log_not_found_desc">Launch Cinderbox once to generate SMAPI-latest.txt.</string>
+    <string name="smapi_log_upload">Upload to smapi.io</string>
+    <string name="smapi_log_uploading">Uploading\u2026</string>
+    <string name="smapi_log_copy">Copy</string>
+    <string name="smapi_log_copied">SMAPI log copied</string>
+    <string name="smapi_log_uploaded_title">Uploaded to SMAPI Log Parser</string>
+    <string name="smapi_log_copy_url">Copy Link</string>
+    <string name="smapi_log_url_copied">Log link copied</string>
+    <string name="smapi_log_open_url">Open</string>
+    <string name="smapi_log_search_hint">Search log lines\u2026</string>
+    <string name="smapi_log_filter_all">All (%1$d)</string>
+    <string name="smapi_log_filter_errors">Errors (%1$d)</string>
+    <string name="smapi_log_filter_warnings">Warn+Err (%1$d)</string>
+
+    <!-- Launch Cinderbox -->
+    <string name="launch_cinderbox">Launch Cinderbox</string>
+
+    <!-- GitHub release updates -->
+    <string name="github_update_available">Update available: v%1$s</string>
+    <string name="github_update_available_short">\u2192 v%1$s</string>
+    <string name="github_installed_version">Installed: v%1$s</string>
+
+    <!-- Auto-sync notification -->
+    <string name="notification_channel_sync">Save Sync</string>
+    <string name="notification_auto_sync_channel_desc">Background save sync monitoring</string>
+    <string name="notification_auto_sync_title">Cinderbox Companion</string>
+    <string name="notification_auto_sync_monitoring">Monitoring Stardew Valley\u2026</string>
+    <string name="notification_auto_sync_running">Stardew Valley is running</string>
+    <string name="notification_auto_sync_game_closed">Game closed, syncing\u2026</string>
+    <string name="notification_auto_sync_no_saves">No local saves found</string>
+    <string name="notification_auto_sync_pushing">Pushing %1$s\u2026</string>
+    <string name="notification_auto_sync_error">Error: %1$s</string>
+    <string name="notification_auto_sync_conflict">Conflict detected, manual sync needed</string>
+    <string name="notification_auto_sync_last_result">Monitoring\u2026 Last: %1$s</string>
+    <string name="notification_auto_sync_failed">Auto-sync failed: %1$s</string>
+    <string name="notification_auto_sync_uploading">Uploading save to Steam Cloud\u2026</string>
+
+    <!-- Storage permission dialog -->
+    <string name="storage_permission_title">Storage Permission Required</string>
+    <string name="storage_permission_description">To read and write save files, the app needs the \"All Files Access\" permission. You\'ll be taken to system settings to grant it.</string>
+    <string name="storage_permission_grant">Grant Permission</string>
+
+    <!-- App update dialog -->
+    <string name="update_title">\u2191 Update Available</string>
+    <string name="update_version_size">v%1$s  \u2022  %2$s</string>
+    <string name="update_whats_new">What\'s New</string>
+    <string name="update_downloading">Downloading\u2026 %1$d%%</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="update_skip_version">Skip version</string>
+    <string name="update_later">Later</string>
+    <string name="update_retry">Retry</string>
+    <string name="update_allow_installs">Allow installs \u2192</string>
+    <string name="update_button">Update \u25B6</string>
+    <string name="update_error_network">Network error while downloading update. Check your connection and retry.</string>
+    <string name="update_error_storage">Not enough storage space to download the update.</string>
+    <string name="update_error_http">Server returned HTTP %1$d while downloading update. Tap to retry.</string>
+    <string name="update_error_unknown">Download failed. Tap to retry.</string>
+
+    <!-- Settings: app update check -->
+    <string name="settings_update_check_title">Check for app updates</string>
+    <string name="settings_update_check_desc">Show update dialog on login when a new version is available</string>
+    <string name="settings_cache_title">App cache</string>
+    <string name="settings_cache_size">Cached images &amp; temporary files: %1$s</string>
+    <string name="settings_cache_cleared">Cache cleared (%1$s remaining)</string>
+    <string name="settings_clear_cache">Clear Cache</string>
+    <string name="logs_none_available">No logs available</string>
+    <string name="logs_share_chooser_title">Share SDV Sync Logs</string>
+    <string name="logs_copied_to_clipboard">Logs copied to clipboard</string>
+    <string name="mods_bookmarks_tab">Saved (%1$d)</string>
+    <string name="mods_bookmarks_empty">No bookmarked mods yet. Tap ☆ on any mod to save it for later.</string>
+    <string name="mods_sort_endorsements">Endorsements</string>
+    <string name="mods_sort_downloads">Downloads</string>
+    <string name="mods_sort_updated">Recently Updated</string>
+    <string name="mods_category_all">All</string>
+    <string name="mods_nexus_link_detected_title">Nexus Mod Link Detected</string>
+    <string name="mods_nexus_link_detected_id">Nexus Mod #%1$s</string>
+    <string name="mods_nexus_link_open">Open Mod</string>
+    <string name="mods_dep_nexus_not_found">Could not find Nexus page for %1$s</string>
+    <string name="mods_dep_get_on_nexus">Get</string>
+    <string name="smapi_diag_title">Smart Diagnostics (%1$d)</string>
+    <string name="smapi_diag_collapse">Hide</string>
+    <string name="smapi_diag_expand">Show</string>
+    <string name="smapi_diag_missing_dep">Missing dependency: %1$s</string>
+    <string name="smapi_diag_incompatible">Incompatible or outdated version</string>
+    <string name="smapi_diag_duplicate">Duplicate copies installed</string>
+    <string name="smapi_diag_invalid_manifest">Invalid manifest.json</string>
+    <string name="smapi_diag_not_smapi">Not a valid SMAPI mod folder</string>
+    <string name="smapi_diag_runtime_error">Runtime errors (%1$d)</string>
+    <string name="smapi_diag_unknown">Skipped by SMAPI</string>
+    <string name="smapi_diag_open_mod">Inspect Mod</string>
+    <string name="smapi_diag_install_dep">Install Dependency</string>
+    <string name="mods_config_mode_form">Form</string>
+    <string name="mods_config_mode_json">JSON Source</string>
+    <string name="profiles_export_bundle">Export Pack</string>
+    <string name="profiles_import_bundle">Import Pack</string>
+    <string name="profiles_export_chooser_title">Share Mod Profile Pack</string>
+    <string name="profiles_import_result_title">Imported \"%1$s\"</string>
+    <string name="profiles_import_result_stats">Enabled %1$d \u2022 Disabled %2$d \u2022 Configs restored %3$d</string>
+    <string name="profiles_import_missing_title">Missing Mods (%1$d)</string>
+    <string name="notification_auto_sync_cloud_newer_save">Newer cloud save available for %1$s — tap to pull manually</string>
+    <string name="settings_auto_sync_trigger_shizuku">On Game Close (Shizuku)</string>
+    <string name="settings_auto_sync_whitelist_label">Sync scope (whitelist)</string>
+    <string name="settings_auto_sync_whitelist_all">All Saves</string>
+    <string name="settings_auto_sync_cloud_newer_note">Auto-sync only uploads newer local saves; when cloud is newer, you will receive a notification instead of overwriting local files.</string>
+    <string name="settings_launch_after_sync_title">Launch Cinderbox after sync</string>
+    <string name="settings_launch_after_sync_desc">Automatically open Cinderbox once manual sync completes</string>
+    <string name="widget_launch_cinderbox">Launch Cinderbox</string>
+    <string name="shortcut_launch_cinderbox_short">Launch Game</string>
+    <string name="shortcut_launch_cinderbox_long">Launch Cinderbox</string>
+    <string name="shortcut_mods_short">Mods</string>
+    <string name="shortcut_mods_long">Manage Mods</string>
+    <string name="shortcut_smapi_log_short">SMAPI Log</string>
+    <string name="shortcut_smapi_log_long">SMAPI Diagnostics</string>
+    <string name="settings_theme_title">Appearance Theme</string>
+    <string name="settings_theme_system">Follow System</string>
+    <string name="settings_theme_light">Day Parchment</string>
+    <string name="settings_theme_dark">Night Mine</string>
+    <string name="season_banner_subtitle_spring">Spring in the Valley</string>
+    <string name="season_banner_subtitle_summer">Summer Sunshine</string>
+    <string name="season_banner_subtitle_fall">Autumn Harvest</string>
+    <string name="season_banner_subtitle_winter">Winter Starlight</string>
+    <string name="action_done">Done</string>
+</resources>
