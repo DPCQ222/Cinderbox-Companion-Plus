@@ -30,7 +30,7 @@
 
 ## 下载与安装
 
-前往本仓库的 [Releases 页面](https://github.com/DPCQ222/Cinderbox/releases) 下载最新 `CinderboxCompanionPlus-v*.apk` 安装即可。首次打开请按提示授予「所有文件访问权限」，以便读取 `StardewValley` 存档、模组与正版游戏图集。
+前往本仓库的 [Releases 页面](https://github.com/DPCQ222/Cinderbox-Companion-Plus/releases) 下载最新 `CinderboxCompanionPlus-v*.apk` 安装即可。首次打开请按提示授予「所有文件访问权限」，以便读取 `StardewValley` 存档、模组与正版游戏图集。
 
 ---
 
@@ -38,8 +38,8 @@
 
 ### 本地编译
 ```bash
-git clone https://github.com/DPCQ222/Cinderbox.git
-cd Cinderbox
+git clone https://github.com/DPCQ222/Cinderbox-Companion-Plus.git
+cd Cinderbox-Companion-Plus
 ./gradlew ktlintCheck testDebugUnitTest lintDebug assembleDebug
 ```
 
