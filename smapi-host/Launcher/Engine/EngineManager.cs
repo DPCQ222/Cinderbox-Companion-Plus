@@ -5,17 +5,19 @@ using Launcher.Tool;
 using Launcher.UI;
 using System;
 using System.IO;
+using System.Linq;
 
 namespace Launcher.Engine;
 
 /// <summary>
 /// Unified Android SMAPI Engine Manager facade.
-/// Coordinates compatibility checks, runtime validation, repair, and :game process lifecycle
-/// without rewriting proven upstream GameCloner / SMAPIActivity mechanics.
+/// Coordinates compatibility checks, runtime validation, per-session :game lifecycle
+/// with automatic timeout & process-liveness monitoring.
 /// </summary>
 public sealed class EngineManager
 {
     public const string ActionGameLifecycleEvent = "com.sdvsync.plus.ACTION_GAME_LIFECYCLE_EVENT";
+    public const string ExtraLifecycleSessionId = "extra_lifecycle_session_id";
     public const string ExtraLifecycleState = "extra_lifecycle_state";
     public const string ExtraLifecyclePid = "extra_lifecycle_pid";
     public const string ExtraLifecycleError = "extra_lifecycle_error";
@@ -24,7 +26,42 @@ public sealed class EngineManager
 
     public GameCompatibilityChecker CompatibilityChecker { get; } = new();
     public RuntimeValidator RuntimeValidator { get; } = new();
-    public GameLifecycleStateMachine Lifecycle { get; } = new(startupTimeoutMs: 35_000L);
+    public GameLifecycleStateMachine Lifecycle { get; } = new(startupTimeoutMs: 35_000L, recoveryTimeoutMs: 15_000L);
+
+    private GameLifecycleMonitor? _monitor;
+    private readonly object _monitorLock = new();
+
+    public void EnsureAutoMonitorStarted(Context appContext, Action<GameLifecycleSnapshot>? onStateChanged = null)
+    {
+        lock (_monitorLock)
+        {
+            if (_monitor is not null) return;
+            if (onStateChanged is not null)
+            {
+                Lifecycle.StateChanged += onStateChanged;
+            }
+            _monitor = new GameLifecycleMonitor(
+                Lifecycle,
+                isPidAlive: pid => IsGameProcessAlive(appContext, pid),
+                pollIntervalMs: 2500
+            );
+        }
+    }
+
+    private static bool IsGameProcessAlive(Context context, int pid)
+    {
+        try
+        {
+            var am = context.GetSystemService(Context.ActivityService) as ActivityManager;
+            var procs = am?.RunningAppProcesses;
+            if (procs is null) return true; // Unable to verify -> do not falsely report crash
+            return procs.Any(p => p.Pid == pid);
+        }
+        catch
+        {
+            return true;
+        }
+    }
 
     public CompatibilityReport CheckCompatibility()
     {
@@ -60,6 +97,7 @@ public sealed class EngineManager
 
     public static void BroadcastLifecycleEvent(
         Context context,
+        string? sessionId,
         GameProcessState state,
         int? pid = null,
         string? error = null)
@@ -68,6 +106,10 @@ public sealed class EngineManager
         {
             var intent = new Intent(ActionGameLifecycleEvent);
             intent.SetPackage(context.PackageName);
+            if (!string.IsNullOrEmpty(sessionId))
+            {
+                intent.PutExtra(ExtraLifecycleSessionId, sessionId);
+            }
             intent.PutExtra(ExtraLifecycleState, state.ToString());
             if (pid.HasValue)
             {
@@ -85,31 +127,27 @@ public sealed class EngineManager
         }
     }
 
-    public void ApplyRemoteLifecycleEvent(string? stateRaw, int pid, string? error)
+    public LifecycleTransitionResult ApplyRemoteLifecycleEvent(
+        string? sessionId,
+        string? stateRaw,
+        int pid,
+        string? error)
     {
         if (!Enum.TryParse<GameProcessState>(stateRaw, ignoreCase: true, out var parsed))
-            return;
-
-        switch (parsed)
         {
-            case GameProcessState.Starting:
-                Lifecycle.MarkStarting(pid > 0 ? pid : null);
-                break;
-            case GameProcessState.Running:
-                Lifecycle.MarkRunning(pid > 0 ? pid : null);
-                break;
-            case GameProcessState.Stopping:
-                Lifecycle.MarkStopping();
-                break;
-            case GameProcessState.Stopped:
-                Lifecycle.MarkStopped();
-                break;
-            case GameProcessState.Crashed:
-                Lifecycle.MarkCrashed(error ?? "游戏进程异常退出");
-                break;
-            case GameProcessState.Recovering:
-                Lifecycle.MarkRecovering(error);
-                break;
+            return new LifecycleTransitionResult(false, $"Unknown state '{stateRaw}'", Lifecycle.Snapshot);
         }
+
+        var result = Lifecycle.ApplySessionEvent(
+            eventSessionId: sessionId,
+            nextState: parsed,
+            pid: pid > 0 ? pid : null,
+            error: string.IsNullOrWhiteSpace(error) ? null : error
+        );
+        if (!result.Accepted)
+        {
+            Console.WriteLine($"EngineManager lifecycle event rejected: {result.Reason}");
+        }
+        return result;
     }
 }

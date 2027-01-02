@@ -136,14 +136,14 @@ public sealed class JunimoSmapiBridgeActivity : AppCompatActivity
             return;
         }
 
-        if (!Launcher.Engine.EngineManager.Shared.Lifecycle.TryBeginLaunch(out string? rejectReason))
+        if (!Launcher.Engine.EngineManager.Shared.Lifecycle.TryBeginLaunch(out string? sessionId, out string? rejectReason))
         {
             ToastNotifyTool.Notify(rejectReason ?? "游戏正在启动中，请稍候");
             Finish();
             return;
         }
 
-        Launcher.UI.LauncherActivity.LaunchGameActivity(this);
+        Launcher.UI.LauncherActivity.LaunchGameActivity(this, sessionId);
     }
 
     void OpenSmapiManager()

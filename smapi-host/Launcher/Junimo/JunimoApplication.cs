@@ -72,6 +72,14 @@ public sealed class JunimoApplication : Application
         {
             InitKotlinBootstrap();
             RegisterHostCommandReceiver();
+            Launcher.Engine.EngineManager.Shared.EnsureAutoMonitorStarted(
+                this,
+                snapshot => PushGameLifecycleToKotlin(
+                    snapshot.State.ToString(),
+                    snapshot.GamePid ?? -1,
+                    snapshot.LastError ?? ""
+                )
+            );
             PushHostStateToKotlin(this);
         }
         catch (Exception ex)
@@ -105,11 +113,15 @@ public sealed class JunimoApplication : Application
             string action = intent?.Action ?? "";
             if (action == Launcher.Engine.EngineManager.ActionGameLifecycleEvent)
             {
+                string sessionId = intent?.GetStringExtra(Launcher.Engine.EngineManager.ExtraLifecycleSessionId) ?? "";
                 string stateRaw = intent?.GetStringExtra(Launcher.Engine.EngineManager.ExtraLifecycleState) ?? "Stopped";
                 int pid = intent?.GetIntExtra(Launcher.Engine.EngineManager.ExtraLifecyclePid, -1) ?? -1;
                 string err = intent?.GetStringExtra(Launcher.Engine.EngineManager.ExtraLifecycleError) ?? "";
-                Launcher.Engine.EngineManager.Shared.ApplyRemoteLifecycleEvent(stateRaw, pid, err);
-                PushGameLifecycleToKotlin(stateRaw, pid, err);
+                var res = Launcher.Engine.EngineManager.Shared.ApplyRemoteLifecycleEvent(sessionId, stateRaw, pid, err);
+                if (res.Accepted)
+                {
+                    PushGameLifecycleToKotlin(res.Snapshot.State.ToString(), res.Snapshot.GamePid ?? -1, res.Snapshot.LastError ?? "");
+                }
                 return;
             }
             if (action == JunimoSmapiBridgeActivity.ActionRefreshHostState)

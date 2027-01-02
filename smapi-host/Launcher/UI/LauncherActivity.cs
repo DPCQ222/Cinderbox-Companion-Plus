@@ -548,7 +548,7 @@ public class LauncherActivity : AppCompatActivity
         Console.WriteLine("done continue UI runner");
     }
 
-    public static void LaunchGameActivity(Activity launcherActivity)
+    public static void LaunchGameActivity(Activity launcherActivity, string sessionId = null)
     {
         // cache hit: ไฟล์เกมพร้อมและไม่ต้อง clone → เริ่มเกมทันทีโดยไม่โชว์ busy dialog
         if (TaskTool.IsBusy is false
@@ -559,7 +559,7 @@ public class LauncherActivity : AppCompatActivity
             try
             {
                 GameCloner.LoadCachedAssemblies();
-                StartSMAPIActivity(launcherActivity);
+                StartSMAPIActivity(launcherActivity, sessionId);
                 return;
             }
             catch (Exception ex)
@@ -570,11 +570,11 @@ public class LauncherActivity : AppCompatActivity
 
         TaskTool.Run(launcherActivity, async () =>
         {
-            LaunchGameActivityInternal(launcherActivity);
+            LaunchGameActivityInternal(launcherActivity, sessionId);
         });
     }
 
-    static void LaunchGameActivityInternal(Activity launcherActivity)
+    static void LaunchGameActivityInternal(Activity launcherActivity, string sessionId = null)
     {
         try
         {
@@ -604,7 +604,7 @@ public class LauncherActivity : AppCompatActivity
             GameCloner.Setup();
 
             TaskTool.NewLine("Launching game...");
-            StartSMAPIActivity(launcherActivity);
+            StartSMAPIActivity(launcherActivity, sessionId);
         }
         catch (Exception ex)
         {
@@ -612,9 +612,13 @@ public class LauncherActivity : AppCompatActivity
         }
     }
     //prevent Load Game Assembly in scope function LaunchGameActivityInternal()
-    static void StartSMAPIActivity(Activity launcherActivity)
+    static void StartSMAPIActivity(Activity launcherActivity, string sessionId = null)
     {
         var intent = new Intent(launcherActivity, typeof(SMAPIActivity));
+        if (!string.IsNullOrEmpty(sessionId))
+        {
+            intent.PutExtra(Launcher.Engine.EngineManager.ExtraLifecycleSessionId, sessionId);
+        }
         //ไม่ใช้ ClearTask: ถ้าเกมยังอยู่ใน background การสร้าง activity ใหม่ใน process เดิม
         //ทำให้ SMAPI init รอบสองพัง (ItemRegistry duplicate) แล้วจอขาว — ปล่อยให้ SingleInstance resume แทน
         intent.AddFlags(ActivityFlags.NewTask);

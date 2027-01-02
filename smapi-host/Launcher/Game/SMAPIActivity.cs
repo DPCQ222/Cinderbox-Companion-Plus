@@ -42,6 +42,7 @@ public class SMAPIActivity : AndroidGameActivity
     private bool _initialToolbarPaddingApplied;
     private long _lastBackPressMs;
     private int _teardownScheduled;
+    private string _launchSessionId;
     private Android.Window.IOnBackInvokedCallback _backInvokedCallback;
 
     protected override void OnCreate(Bundle bundle)
@@ -66,8 +67,10 @@ public class SMAPIActivity : AndroidGameActivity
         Instance = this;
         ActivityTool.Init(this);
         RegisterGameBackProtection();
+        _launchSessionId = Intent?.GetStringExtra(Launcher.Engine.EngineManager.ExtraLifecycleSessionId);
         Launcher.Engine.EngineManager.BroadcastLifecycleEvent(
             this,
+            _launchSessionId,
             Launcher.Engine.GameProcessState.Starting,
             Android.OS.Process.MyPid()
         );
@@ -142,6 +145,7 @@ public class SMAPIActivity : AndroidGameActivity
         ScheduleGameProcessTeardown(150);
         Launcher.Engine.EngineManager.BroadcastLifecycleEvent(
             this,
+            _launchSessionId,
             Launcher.Engine.GameProcessState.Stopping,
             Android.OS.Process.MyPid()
         );
@@ -163,6 +167,7 @@ public class SMAPIActivity : AndroidGameActivity
             {
                 Launcher.Engine.EngineManager.BroadcastLifecycleEvent(
                     this,
+                    _launchSessionId,
                     Launcher.Engine.GameProcessState.Stopped,
                     Android.OS.Process.MyPid()
                 );
@@ -265,6 +270,7 @@ public class SMAPIActivity : AndroidGameActivity
         {
             Launcher.Engine.EngineManager.BroadcastLifecycleEvent(
                 this,
+                _launchSessionId,
                 Launcher.Engine.GameProcessState.Crashed,
                 Android.OS.Process.MyPid(),
                 err.Message
@@ -276,6 +282,7 @@ public class SMAPIActivity : AndroidGameActivity
         {
             Launcher.Engine.EngineManager.BroadcastLifecycleEvent(
                 this,
+                _launchSessionId,
                 Launcher.Engine.GameProcessState.Running,
                 Android.OS.Process.MyPid()
             );
