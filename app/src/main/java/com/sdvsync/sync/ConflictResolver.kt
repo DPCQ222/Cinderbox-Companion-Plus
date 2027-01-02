@@ -36,9 +36,13 @@ internal fun decideSyncDirection(cloudMeta: SaveMetadata?, localMeta: SaveMetada
 }
 
 /**
- * Three-way conflict detector comparing local hash, cloud hash, and last synced baseline hash.
- * Detects true two-way divergence instead of relying solely on daysPlayed or timestamps.
- * Conservative policy: when both sides exist and hashes cannot be reliably compared, returns CONFLICT.
+ * Conservative three-way conflict detector comparing local hash, cloud hash, and last synced baseline hash.
+ * Rules:
+ * - Both hashes present & equal -> SKIP
+ * - Baseline present & only one side changed -> PUSH / PULL
+ * - Baseline present & both sides changed differently -> CONFLICT
+ * - No baseline & both sides exist with different content -> ALWAYS CONFLICT (never auto-overwrite by daysPlayed)
+ * - Both sides exist & either hash or metadata is missing/unreadable -> CONFLICT
  */
 internal fun decideThreeWaySyncDirection(
     localHash: String?,
@@ -49,19 +53,27 @@ internal fun decideThreeWaySyncDirection(
 ): SyncDirection {
     val hasLocal = !localHash.isNullOrBlank()
     val hasCloud = !cloudHash.isNullOrBlank()
+    val localExists = hasLocal || localMeta != null
+    val cloudExists = hasCloud || cloudMeta != null
 
-    // Single-sided cases
-    if (hasCloud && !hasLocal && localMeta == null) return SyncDirection.PULL
-    if (hasLocal && !hasCloud && cloudMeta == null) return SyncDirection.PUSH
-    if (!hasLocal && !hasCloud && localMeta == null && cloudMeta == null) return SyncDirection.SKIP
+    // Single-sided or empty cases
+    if (cloudExists && !localExists) return SyncDirection.PULL
+    if (localExists && !cloudExists) return SyncDirection.PUSH
+    if (!localExists && !cloudExists) return SyncDirection.SKIP
 
-    // If both sides exist but either hash is missing/unreadable, never auto-overwrite
+    // Both sides exist: if either hash is unreadable/empty, refuse to auto-overwrite
     if (!hasLocal || !hasCloud) {
         return SyncDirection.CONFLICT
     }
 
+    // Exact byte-for-byte identical content
     if (localHash == cloudHash) {
         return SyncDirection.SKIP
+    }
+
+    // If metadata is missing on either side while content differs, treat conservatively as CONFLICT
+    if (localMeta == null || cloudMeta == null) {
+        return SyncDirection.CONFLICT
     }
 
     if (!baselineHash.isNullOrBlank()) {
@@ -75,9 +87,8 @@ internal fun decideThreeWaySyncDirection(
         }
     }
 
-    // No baseline yet, and hashes differ: never treat as SKIP even if daysPlayed/farmerName match
-    val metaDecision = decideSyncDirection(cloudMeta, localMeta)
-    return if (metaDecision == SyncDirection.SKIP) SyncDirection.CONFLICT else metaDecision
+    // No baseline and both sides exist with different hashes -> ALWAYS CONFLICT
+    return SyncDirection.CONFLICT
 }
 
 internal fun isCloudVersionNewerMajorMinor(cloudVersion: String, localVersion: String?): Boolean {

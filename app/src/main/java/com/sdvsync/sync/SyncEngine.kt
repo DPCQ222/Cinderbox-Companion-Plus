@@ -133,7 +133,7 @@ class SyncEngine(
             }
 
             if (!force) {
-                // Check local save for conflicts using 3-way hash baseline + metadata
+                // Check local save for conflicts using unified conservative 3-way hash baseline
                 val localSaves = saveFileManager.listLocalSaves()
                 val localSave = localSaves.find { it.folderName == saveFolderName }
                 val localMeta = localSave?.metadata
@@ -142,7 +142,7 @@ class SyncEngine(
                 val cloudHash = computeBytesHash(cloudFiles)
                 val baselineHash = backupManager.getSyncBaselineHash(saveFolderName)
 
-                if (localMeta != null && cloudMeta != null) {
+                if (existingLocalFiles.isNotEmpty() || localMeta != null) {
                     val threeWay = decideThreeWaySyncDirection(
                         localHash = localHash,
                         cloudHash = cloudHash,
