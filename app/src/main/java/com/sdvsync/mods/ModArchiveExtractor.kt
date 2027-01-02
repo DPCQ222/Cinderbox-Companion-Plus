@@ -176,10 +176,20 @@ internal object ModArchiveExtractor {
                     promoteStageToDest(child, target)
                     child.delete()
                 } else {
-                    target.deleteRecursively()
-                    if (!child.renameTo(target)) {
-                        child.copyRecursively(target, overwrite = true)
-                        child.deleteRecursively()
+                    val backup = File(destDir, ".junimo_extract_prev_${UUID.randomUUID().toString().take(8)}")
+                    if (!target.renameTo(backup)) {
+                        throw IllegalStateException("Unable to back up existing target before replace: ${target.name}")
+                    }
+                    try {
+                        if (!child.renameTo(target)) {
+                            child.copyRecursively(target, overwrite = true)
+                            child.deleteRecursively()
+                        }
+                        backup.deleteRecursively()
+                    } catch (e: Exception) {
+                        target.deleteRecursively()
+                        backup.renameTo(target)
+                        throw e
                     }
                 }
             } else if (!child.renameTo(target)) {
