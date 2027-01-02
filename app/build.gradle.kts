@@ -40,6 +40,17 @@ commonAndroid.apply {
             excludes += "META-INF/BCKEY.DSA"
             excludes += "META-INF/BCKEY.SF"
             excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+            excludes += "commonMain/**"
+            excludes += "nativeMain/**"
+            excludes += "nonJvmMain/**"
+            excludes += "unixMain/**"
+            excludes += "webMain/**"
+            excludes += "linuxMain/**"
+            excludes += "jsAndWasmSharedMain/**"
+            excludes += "concurrentMain/**"
+            excludes += "androidNativeMain/**"
+            excludes += "nativeOtherMain/**"
+            excludes += "nativeUnixLikeMain/**"
         }
         jniLibs { useLegacyPackaging = true }
     }
@@ -48,8 +59,8 @@ commonAndroid.apply {
 if (isJunimoAarBuild) {
     extensions.configure<LibraryExtension>("android") {
         defaultConfig {
-            buildConfigField("String", "VERSION_NAME", "\"2.0.0\"")
-            buildConfigField("int", "VERSION_CODE", "37")
+            buildConfigField("String", "VERSION_NAME", "\"2.1.0\"")
+            buildConfigField("int", "VERSION_CODE", "38")
             consumerProguardFiles("proguard-rules.pro")
         }
         buildTypes {
@@ -63,8 +74,8 @@ if (isJunimoAarBuild) {
         defaultConfig {
             applicationId = "com.sdvsync.plus"
             targetSdk = 35
-            versionCode = 37
-            versionName = "2.0.0"
+            versionCode = 38
+            versionName = "2.1.0"
         }
 
         signingConfigs {
