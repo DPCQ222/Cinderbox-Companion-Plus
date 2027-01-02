@@ -12,6 +12,7 @@ import androidx.work.WorkerParameters
 import com.sdvsync.MainActivity
 import com.sdvsync.R
 import com.sdvsync.logging.AppLogger
+import com.sdvsync.runtime.JunimoHostBridge
 import com.sdvsync.saves.SaveFileManager
 import com.sdvsync.steam.SteamAuthenticator
 import com.sdvsync.steam.SteamClientManager
@@ -63,6 +64,11 @@ class PeriodicAutoSyncWorker(appContext: Context, params: WorkerParameters) :
             }
         }
 
+        if (JunimoHostBridge.isGameSessionActive) {
+            AppLogger.i(TAG, "Skipping periodic auto-sync: game session is active")
+            return Result.success()
+        }
+
         val localSaves = try {
             config.filterWhitelistedSaves(saveFileManager.listLocalSaves())
         } catch (e: Exception) {
@@ -70,44 +76,46 @@ class PeriodicAutoSyncWorker(appContext: Context, params: WorkerParameters) :
             return Result.success()
         }
 
-        val latestSave = selectMostRecentSave(localSaves) ?: return Result.success()
+        if (localSaves.isEmpty()) return Result.success()
 
-        return when (val result = syncEngine.pushSave(latestSave.folderName, force = false)) {
-            is SyncResult.Success -> {
-                syncHistory.addEntry(latestSave.folderName, "push", true, result.message)
-                AppLogger.i(TAG, "Periodic auto-sync finished for ${latestSave.folderName}: ${result.message}")
-                Result.success()
-            }
+        // Sync every whitelisted save (sorted newest first) rather than only the single latest save
+        val orderedSaves = localSaves.sortedByDescending { defaultSaveLastModified(it) }
+        var shouldRetry = false
+        for (save in orderedSaves) {
+            when (val result = syncEngine.pushSave(save.folderName, force = false)) {
+                is SyncResult.Success -> {
+                    syncHistory.addEntry(save.folderName, "push", true, result.message)
+                    AppLogger.i(TAG, "Periodic auto-sync finished for ${save.folderName}: ${result.message}")
+                }
 
-            is SyncResult.NeedsConflictResolution -> {
-                val msg = applicationContext.getString(R.string.notification_auto_sync_conflict)
-                syncHistory.addEntry(latestSave.folderName, "push", false, msg)
-                notifyUser(
-                    applicationContext.getString(
-                        R.string.notification_auto_sync_conflict_save,
-                        latestSave.folderName
-                    )
-                )
-                Result.success()
-            }
-
-            is SyncResult.Error -> {
-                if (result.category == SyncErrorCategory.CLOUD_NEWER) {
+                is SyncResult.NeedsConflictResolution -> {
+                    val msg = applicationContext.getString(R.string.notification_auto_sync_conflict)
+                    syncHistory.addEntry(save.folderName, "push", false, msg)
                     notifyUser(
                         applicationContext.getString(
-                            R.string.notification_auto_sync_cloud_newer_save,
-                            latestSave.folderName
+                            R.string.notification_auto_sync_conflict_save,
+                            save.folderName
                         )
                     )
                 }
-                syncHistory.addEntry(latestSave.folderName, "push", false, result.message)
-                if (result.category == SyncErrorCategory.NETWORK_ERROR) {
-                    Result.retry()
-                } else {
-                    Result.success()
+
+                is SyncResult.Error -> {
+                    if (result.category == SyncErrorCategory.CLOUD_NEWER) {
+                        notifyUser(
+                            applicationContext.getString(
+                                R.string.notification_auto_sync_cloud_newer_save,
+                                save.folderName
+                            )
+                        )
+                    }
+                    syncHistory.addEntry(save.folderName, "push", false, result.message)
+                    if (result.category == SyncErrorCategory.NETWORK_ERROR) {
+                        shouldRetry = true
+                    }
                 }
             }
         }
+        return if (shouldRetry) Result.retry() else Result.success()
     }
 
     private fun notifyUser(bodyText: String) {

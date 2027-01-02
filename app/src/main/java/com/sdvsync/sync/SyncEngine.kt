@@ -5,13 +5,20 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.sdvsync.R
 import com.sdvsync.logging.AppLogger
+import com.sdvsync.runtime.JunimoHostBridge
 import com.sdvsync.saves.SaveBackupManager
 import com.sdvsync.saves.SaveFileManager
+import com.sdvsync.saves.SaveIntegrityUtil
 import com.sdvsync.saves.SaveMetadata
 import com.sdvsync.saves.SaveMetadataParser
 import com.sdvsync.saves.SaveValidator
+import com.sdvsync.saves.SnapshotOperationType
+import com.sdvsync.saves.computeCombinedSaveHash
 import com.sdvsync.steam.SteamCloudService
 import com.sdvsync.widget.WidgetUpdateWorker
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 enum class SyncErrorCategory {
     NO_CLOUD_FILES,
@@ -44,6 +51,27 @@ class SyncEngine(
 ) {
     companion object {
         private const val TAG = "SyncEngine"
+        private val saveLocks = ConcurrentHashMap<String, Mutex>()
+    }
+
+    private suspend fun <T> withSaveLock(saveFolderName: String, block: suspend () -> T): T {
+        val mutex = saveLocks.computeIfAbsent(saveFolderName) { Mutex() }
+        return mutex.withLock { block() }
+    }
+
+    private fun computeBytesHash(files: Map<String, ByteArray>): String {
+        val perFile = files.mapValues { (_, bytes) -> SaveIntegrityUtil.sha256Hex(bytes) }
+        return computeCombinedSaveHash(perFile)
+    }
+
+    /**
+     * Save a dedicated conflict-resolution snapshot of the current local save.
+     */
+    suspend fun createConflictCopy(saveFolderName: String): Boolean = withSaveLock(saveFolderName) {
+        val localFiles = saveFileManager.readLocalSave(saveFolderName)
+        if (localFiles.isEmpty()) return@withSaveLock false
+        backupManager.backupSaveData(saveFolderName, localFiles, SnapshotOperationType.CONFLICT_COPY)
+        true
     }
 
     /**
@@ -53,7 +81,13 @@ class SyncEngine(
         saveFolderName: String,
         force: Boolean = false,
         onProgress: ((String) -> Unit)? = null
-    ): SyncResult {
+    ): SyncResult = withSaveLock(saveFolderName) {
+        if (JunimoHostBridge.isGameSessionActive) {
+            return@withSaveLock SyncResult.Error(
+                context.getString(R.string.sync_error_save_in_progress),
+                SyncErrorCategory.SAVE_IN_PROGRESS
+            )
+        }
         try {
             onProgress?.invoke(context.getString(R.string.sync_progress_downloading))
 
@@ -63,7 +97,7 @@ class SyncEngine(
             }
 
             if (cloudFiles.isEmpty()) {
-                return SyncResult.Error(
+                return@withSaveLock SyncResult.Error(
                     context.getString(R.string.sync_error_no_cloud_files, saveFolderName),
                     SyncErrorCategory.NO_CLOUD_FILES
                 )
@@ -83,31 +117,42 @@ class SyncEngine(
             val validation = saveValidator.validateSaveData(mainSaveData, cloudInfoData)
             AppLogger.d(TAG, "pullSave: validation=${validation.valid}, errors=${validation.errors}")
             if (!validation.valid) {
-                return SyncResult.Error(
+                return@withSaveLock SyncResult.Error(
                     context.getString(R.string.sync_error_invalid_download, validation.errors.joinToString(", ")),
                     SyncErrorCategory.INVALID_DOWNLOAD
                 )
             }
 
             if (!force) {
-                // Check local save for conflicts
+                // Check local save for conflicts using 3-way hash baseline + metadata
                 val localSaves = saveFileManager.listLocalSaves()
                 val localSave = localSaves.find { it.folderName == saveFolderName }
                 val localMeta = localSave?.metadata
+                val existingLocalFiles = saveFileManager.readLocalSave(saveFolderName)
+                val localHash = if (existingLocalFiles.isNotEmpty()) computeBytesHash(existingLocalFiles) else null
+                val cloudHash = computeBytesHash(cloudFiles)
+                val baselineHash = backupManager.getSyncBaselineHash(saveFolderName)
 
                 if (localMeta != null && cloudMeta != null) {
-                    val comparison = conflictResolver.compare(cloudMeta, localMeta)
-                    if (comparison.direction == SyncDirection.CONFLICT) {
-                        return SyncResult.NeedsConflictResolution(comparison)
+                    val threeWay = decideThreeWaySyncDirection(
+                        localHash = localHash,
+                        cloudHash = cloudHash,
+                        baselineHash = baselineHash,
+                        cloudMeta = cloudMeta,
+                        localMeta = localMeta
+                    )
+                    val comparison = conflictResolver.compare(cloudMeta, localMeta).copy(direction = threeWay)
+                    if (threeWay == SyncDirection.CONFLICT) {
+                        return@withSaveLock SyncResult.NeedsConflictResolution(comparison)
                     }
-                    if (comparison.direction == SyncDirection.PUSH) {
-                        return SyncResult.Error(
+                    if (threeWay == SyncDirection.PUSH) {
+                        return@withSaveLock SyncResult.Error(
                             context.getString(R.string.sync_error_local_newer),
                             SyncErrorCategory.LOCAL_NEWER
                         )
                     }
-                    if (comparison.direction == SyncDirection.SKIP) {
-                        return SyncResult.Success(context.getString(R.string.sync_already_in_sync))
+                    if (threeWay == SyncDirection.SKIP) {
+                        return@withSaveLock SyncResult.Success(context.getString(R.string.sync_already_in_sync))
                     }
                 }
             }
@@ -124,22 +169,38 @@ class SyncEngine(
                 null
             }
 
-            // Backup existing local save
+            // Backup existing local save with versioned snapshot metadata
             onProgress?.invoke(context.getString(R.string.sync_progress_backing_up))
             val localFiles = saveFileManager.readLocalSave(saveFolderName)
             if (localFiles.isNotEmpty()) {
-                backupManager.backupSaveData(saveFolderName, localFiles)
+                backupManager.backupSaveData(saveFolderName, localFiles, SnapshotOperationType.PRE_PULL)
             }
 
             // Write to the device
             onProgress?.invoke(context.getString(R.string.sync_progress_writing))
             val writeSuccess = saveFileManager.writeLocalSave(saveFolderName, cloudFiles)
             if (!writeSuccess) {
-                return SyncResult.Error(
+                return@withSaveLock SyncResult.Error(
                     context.getString(R.string.sync_error_write_failed),
                     SyncErrorCategory.WRITE_FAILED
                 )
             }
+
+            // Post-write SHA-256 verification
+            val expectedHash = computeBytesHash(cloudFiles)
+            val verifiedLocal = saveFileManager.readLocalSave(saveFolderName)
+            val writtenHash = if (verifiedLocal.isNotEmpty()) computeBytesHash(verifiedLocal) else ""
+            if (writtenHash.isNotEmpty() && writtenHash != expectedHash) {
+                AppLogger.e(
+                    TAG,
+                    "pullSave post-write SHA-256 mismatch for $saveFolderName: $writtenHash != $expectedHash"
+                )
+                return@withSaveLock SyncResult.Error(
+                    context.getString(R.string.sync_error_write_failed),
+                    SyncErrorCategory.WRITE_FAILED
+                )
+            }
+            backupManager.saveSyncBaselineHash(saveFolderName, expectedHash)
 
             val dayInfo = cloudMeta?.let { formatDisplayDate(it) }
             val successMsg = if (dayInfo != null) {
@@ -148,10 +209,10 @@ class SyncEngine(
                 context.getString(R.string.sync_pull_success)
             }
             enqueueWidgetUpdate()
-            return SyncResult.Success(successMsg, warning = versionWarning)
+            SyncResult.Success(successMsg, warning = versionWarning)
         } catch (e: Exception) {
             AppLogger.e(TAG, "Pull failed for $saveFolderName", e)
-            return SyncResult.Error(
+            SyncResult.Error(
                 context.getString(R.string.sync_error_pull_failed, e.message ?: "Unknown error"),
                 categorizeException(e)
             )
@@ -166,14 +227,20 @@ class SyncEngine(
         saveFolderName: String,
         force: Boolean = false,
         onProgress: ((String) -> Unit)? = null
-    ): SyncResult {
+    ): SyncResult = withSaveLock(saveFolderName) {
+        if (JunimoHostBridge.isGameSessionActive) {
+            return@withSaveLock SyncResult.Error(
+                context.getString(R.string.sync_error_save_in_progress),
+                SyncErrorCategory.SAVE_IN_PROGRESS
+            )
+        }
         try {
             onProgress?.invoke(context.getString(R.string.sync_progress_reading))
 
             // Step 1: Read and validate local save files
             val localFiles = saveFileManager.readLocalSave(saveFolderName)
             if (localFiles.isEmpty()) {
-                return SyncResult.Error(
+                return@withSaveLock SyncResult.Error(
                     context.getString(R.string.sync_error_no_local_files, saveFolderName),
                     SyncErrorCategory.NO_LOCAL_FILES
                 )
@@ -182,7 +249,7 @@ class SyncEngine(
             // Check for in-progress saves (temp files from game still writing)
             val tempFiles = localFiles.keys.filter { it.contains("_STARDEWVALLEYSAVETMP") }
             if (tempFiles.isNotEmpty()) {
-                return SyncResult.Error(
+                return@withSaveLock SyncResult.Error(
                     context.getString(R.string.sync_error_save_in_progress),
                     SyncErrorCategory.SAVE_IN_PROGRESS
                 )
@@ -194,7 +261,7 @@ class SyncEngine(
             val mainSaveData = localFiles[saveFolderName]
             val validation = saveValidator.validateSaveData(mainSaveData, localInfoData)
             if (!validation.valid) {
-                return SyncResult.Error(
+                return@withSaveLock SyncResult.Error(
                     context.getString(R.string.sync_error_invalid_local, validation.errors.joinToString(", ")),
                     SyncErrorCategory.INVALID_LOCAL
                 )
@@ -215,16 +282,16 @@ class SyncEngine(
                     if (cloudMeta != null && localMeta != null) {
                         val comparison = conflictResolver.compare(cloudMeta, localMeta)
                         if (comparison.direction == SyncDirection.CONFLICT) {
-                            return SyncResult.NeedsConflictResolution(comparison)
+                            return@withSaveLock SyncResult.NeedsConflictResolution(comparison)
                         }
                         if (comparison.direction == SyncDirection.PULL) {
-                            return SyncResult.Error(
+                            return@withSaveLock SyncResult.Error(
                                 context.getString(R.string.sync_error_cloud_newer),
                                 SyncErrorCategory.CLOUD_NEWER
                             )
                         }
                         if (comparison.direction == SyncDirection.SKIP) {
-                            return SyncResult.Success(context.getString(R.string.sync_already_in_sync))
+                            return@withSaveLock SyncResult.Success(context.getString(R.string.sync_already_in_sync))
                         }
                     }
                 }
@@ -248,11 +315,11 @@ class SyncEngine(
                         cloudFiles[file.baseName] = data
                     }
 
-                    backupManager.backupSaveData(saveFolderName, cloudFiles)
+                    backupManager.backupSaveData(saveFolderName, cloudFiles, SnapshotOperationType.PRE_PUSH)
                     AppLogger.d(TAG, "pushSave: backed up ${cloudFiles.size} cloud files for $saveFolderName")
                 } catch (e: Exception) {
                     AppLogger.e(TAG, "pushSave: cloud backup failed for $saveFolderName, aborting push", e)
-                    return SyncResult.Error(
+                    return@withSaveLock SyncResult.Error(
                         context.getString(R.string.sync_error_backup_failed, e.message ?: "Unknown error"),
                         SyncErrorCategory.BACKUP_FAILED
                     )
@@ -264,17 +331,18 @@ class SyncEngine(
             cloudService.uploadSave(saveFolderName, localFiles) { uploaded, total ->
                 onProgress?.invoke(context.getString(R.string.sync_progress_uploading_file, uploaded, total))
             }
+            backupManager.saveSyncBaselineHash(saveFolderName, computeBytesHash(localFiles))
 
             val dayInfo = localMeta?.let { formatDisplayDate(it) }
             enqueueWidgetUpdate()
-            return if (dayInfo != null) {
+            if (dayInfo != null) {
                 SyncResult.Success(context.getString(R.string.sync_push_success_with_day, dayInfo))
             } else {
                 SyncResult.Success(context.getString(R.string.sync_push_success))
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Push failed for $saveFolderName", e)
-            return SyncResult.Error(
+            SyncResult.Error(
                 context.getString(R.string.sync_error_push_failed, e.message ?: "Unknown error"),
                 categorizeException(e)
             )

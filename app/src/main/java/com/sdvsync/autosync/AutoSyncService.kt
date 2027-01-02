@@ -13,6 +13,7 @@ import androidx.core.app.NotificationCompat
 import com.sdvsync.MainActivity
 import com.sdvsync.R
 import com.sdvsync.logging.AppLogger
+import com.sdvsync.runtime.JunimoHostBridge
 import com.sdvsync.saves.LocalSave
 import com.sdvsync.sync.SyncEngine
 import com.sdvsync.sync.SyncHistoryStore
@@ -118,7 +119,12 @@ class AutoSyncService : Service() {
 
     private suspend fun autoSync() {
         try {
-            // Find which whitelisted save was most recently modified and push it
+            if (JunimoHostBridge.isGameSessionActive) {
+                AppLogger.i(TAG, "Auto-sync deferred: game session still active")
+                return
+            }
+
+            // Sync all whitelisted saves sorted by most recently modified
             val config = configStore.load()
             val localSaves = config.filterWhitelistedSaves(saveFileManager.listLocalSaves())
 
@@ -127,32 +133,35 @@ class AutoSyncService : Service() {
                 return
             }
 
-            val latestSave = selectMostRecentSave(localSaves) ?: return
+            val orderedSaves = localSaves.sortedByDescending { defaultSaveLastModified(it) }
+            var lastMessage = ""
+            for (save in orderedSaves) {
+                updateNotification(getString(R.string.notification_auto_sync_pushing, save.folderName))
 
-            updateNotification(getString(R.string.notification_auto_sync_pushing, latestSave.folderName))
-
-            val result = syncEngine.pushSave(latestSave.folderName) { message ->
-                updateNotification(message)
-            }
-
-            val message = when (result) {
-                is SyncResult.Success -> result.message
-                is SyncResult.Error -> if (result.category == com.sdvsync.sync.SyncErrorCategory.CLOUD_NEWER) {
-                    getString(R.string.notification_auto_sync_cloud_newer_save, latestSave.folderName)
-                } else {
-                    getString(R.string.notification_auto_sync_error, result.message)
+                val result = syncEngine.pushSave(save.folderName) { message ->
+                    updateNotification(message)
                 }
-                is SyncResult.NeedsConflictResolution -> getString(R.string.notification_auto_sync_conflict)
+
+                val message = when (result) {
+                    is SyncResult.Success -> result.message
+                    is SyncResult.Error -> if (result.category == com.sdvsync.sync.SyncErrorCategory.CLOUD_NEWER) {
+                        getString(R.string.notification_auto_sync_cloud_newer_save, save.folderName)
+                    } else {
+                        getString(R.string.notification_auto_sync_error, result.message)
+                    }
+                    is SyncResult.NeedsConflictResolution -> getString(R.string.notification_auto_sync_conflict)
+                }
+
+                syncHistory.addEntry(
+                    saveName = save.folderName,
+                    direction = "push",
+                    success = result is SyncResult.Success,
+                    message = message
+                )
+                lastMessage = message
             }
 
-            syncHistory.addEntry(
-                saveName = latestSave.folderName,
-                direction = "push",
-                success = result is SyncResult.Success,
-                message = message
-            )
-
-            updateNotification(getString(R.string.notification_auto_sync_last_result, message))
+            updateNotification(getString(R.string.notification_auto_sync_last_result, lastMessage))
         } catch (e: Exception) {
             AppLogger.e(TAG, "Auto-sync failed", e)
             updateNotification(

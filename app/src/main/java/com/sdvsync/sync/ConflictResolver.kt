@@ -35,6 +35,41 @@ internal fun decideSyncDirection(cloudMeta: SaveMetadata?, localMeta: SaveMetada
     }
 }
 
+/**
+ * Three-way conflict detector comparing local hash, cloud hash, and last synced baseline hash.
+ * Detects true two-way divergence instead of relying solely on daysPlayed or timestamps.
+ */
+internal fun decideThreeWaySyncDirection(
+    localHash: String?,
+    cloudHash: String?,
+    baselineHash: String?,
+    cloudMeta: SaveMetadata?,
+    localMeta: SaveMetadata?
+): SyncDirection {
+    if (localHash != null && cloudHash != null && localHash == cloudHash) {
+        return SyncDirection.SKIP
+    }
+    if (!baselineHash.isNullOrBlank() && !localHash.isNullOrBlank() && !cloudHash.isNullOrBlank()) {
+        val localChanged = localHash != baselineHash
+        val cloudChanged = cloudHash != baselineHash
+        return when {
+            !localChanged && !cloudChanged -> SyncDirection.SKIP
+            localChanged && !cloudChanged -> SyncDirection.PUSH
+            !localChanged && cloudChanged -> SyncDirection.PULL
+            else -> SyncDirection.CONFLICT
+        }
+    }
+    val metaDecision = decideSyncDirection(cloudMeta, localMeta)
+    if (metaDecision == SyncDirection.SKIP &&
+        !localHash.isNullOrBlank() &&
+        !cloudHash.isNullOrBlank() &&
+        localHash != cloudHash
+    ) {
+        return SyncDirection.CONFLICT
+    }
+    return metaDecision
+}
+
 internal fun isCloudVersionNewerMajorMinor(cloudVersion: String, localVersion: String?): Boolean {
     if (localVersion == null) return false
     val cloudParts = cloudVersion.split(".").mapNotNull { it.toIntOrNull() }
