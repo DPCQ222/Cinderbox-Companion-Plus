@@ -1,6 +1,7 @@
 package com.sdvsync.ui.components
 
 import android.graphics.Bitmap
+import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.sdvsync.saves.CropStatus
@@ -44,6 +45,11 @@ data class RenderedFarmPixelBuffer(
 object FarmPixelMapRenderer {
 
     const val TILE_PX = 8
+    private val renderedMapCache = LruCache<String, Pair<RenderedFarmPixelBuffer, ImageBitmap>>(6)
+
+    fun clearRenderCache() {
+        renderedMapCache.evictAll()
+    }
 
     fun computeDimensions(snapshot: FarmSnapshot): Pair<Int, Int> {
         val farmLoc = snapshot.farmLocation
@@ -141,10 +147,14 @@ object FarmPixelMapRenderer {
         snapshot: FarmSnapshot,
         layers: FarmMapLayerFlags = FarmMapLayerFlags()
     ): Pair<RenderedFarmPixelBuffer, ImageBitmap> {
+        val cacheKey = "${snapshot.sourceSha256}:${snapshot.farmType}:${snapshot.season}:${layers.mask}"
+        renderedMapCache.get(cacheKey)?.let { return it }
         val rendered = renderPixelBuffer(snapshot, layers)
         val bmp = Bitmap.createBitmap(rendered.widthPx, rendered.heightPx, Bitmap.Config.ARGB_8888)
         bmp.setPixels(rendered.pixels, 0, rendered.widthPx, 0, 0, rendered.widthPx, rendered.heightPx)
-        return rendered to bmp.asImageBitmap()
+        val pair = rendered to bmp.asImageBitmap()
+        renderedMapCache.put(cacheKey, pair)
+        return pair
     }
 
     private class PixelCanvas(val pixels: IntArray, val w: Int, val h: Int) {

@@ -2,6 +2,7 @@ package com.sdvsync.saves.assets
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.sdvsync.cinderbox.CinderboxPaths
@@ -20,7 +21,7 @@ import java.util.zip.ZipFile
  */
 object OfficialGameAssets {
 
-    private val rawTextureCache = ConcurrentHashMap<String, XnbTexture>()
+    private val rawTextureCache = LruCache<String, XnbTexture>(12)
     private val missingPaths = ConcurrentHashMap.newKeySet<String>()
     private val farmerBitmapCache = ConcurrentHashMap<FarmerAppearance, ImageBitmap>()
     private val itemBitmapCache = ConcurrentHashMap<String, ImageBitmap>()
@@ -29,7 +30,10 @@ object OfficialGameAssets {
     private val portraitBitmapCache = ConcurrentHashMap<String, ImageBitmap>()
     private val junimoBitmapCache = ConcurrentHashMap<Long, ImageBitmap>()
 
-    private const val OFFICIAL_SDV_PACKAGE = "com.chucklefish.stardewvalley"
+    private val OFFICIAL_SDV_PACKAGES = listOf(
+        "com.chucklefish.stardewvalley",
+        "com.chucklefish.stardewvalleysamsung"
+    )
 
     @Volatile
     private var appContext: Context? = null
@@ -80,7 +84,9 @@ object OfficialGameAssets {
         val ctx = appContext ?: return null
         probedContentApk = true
         return try {
-            val appInfo = ctx.packageManager.getApplicationInfo(OFFICIAL_SDV_PACKAGE, 0)
+            val appInfo = OFFICIAL_SDV_PACKAGES.firstNotNullOfOrNull { pkg ->
+                runCatching { ctx.packageManager.getApplicationInfo(pkg, 0) }.getOrNull()
+            } ?: return null
             val candidates = buildList {
                 appInfo.splitSourceDirs?.let { splits ->
                     // Prefer split_content.apk first so we find assets/Content immediately
@@ -118,7 +124,7 @@ object OfficialGameAssets {
         cachedContentDir = null
         cachedContentApkPath = null
         probedContentApk = false
-        rawTextureCache.clear()
+        rawTextureCache.evictAll()
         missingPaths.clear()
         farmerBitmapCache.clear()
         itemBitmapCache.clear()
@@ -130,8 +136,18 @@ object OfficialGameAssets {
         cachedClock = null
     }
 
+    /**
+     * Release heavy raw RGBA sprite-sheet caches under memory pressure or when :game starts.
+     */
+    fun trimMemory() {
+        rawTextureCache.evictAll()
+        if (itemBitmapCache.size > 128) itemBitmapCache.clear()
+        if (craftableBitmapCache.size > 128) craftableBitmapCache.clear()
+        if (portraitBitmapCache.size > 48) portraitBitmapCache.clear()
+    }
+
     private fun loadRawTexture(relativePath: String): XnbTexture? {
-        rawTextureCache[relativePath]?.let { return it }
+        rawTextureCache.get(relativePath)?.let { return it }
         if (relativePath in missingPaths) return null
 
         val normalized = relativePath.replace('\\', '/').trimStart('/')
@@ -161,7 +177,7 @@ object OfficialGameAssets {
         }
 
         if (decoded != null) {
-            rawTextureCache[relativePath] = decoded
+            rawTextureCache.put(relativePath, decoded)
         } else {
             missingPaths.add(relativePath)
         }

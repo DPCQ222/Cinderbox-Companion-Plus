@@ -161,4 +161,17 @@ class FileAccessDetector(private val context: Context) {
         if (RootFileAccess.isAvailable() || ShizukuFileAccess.isAvailable()) return false
         return true
     }
+
+    /**
+     * Re-verify storage access immediately before critical file read/write operations
+     * so mid-session permission revocations in Android Settings are caught cleanly.
+     */
+    fun hasActiveFileAccess(cinderboxMode: Boolean = isCinderboxMode()): Boolean {
+        if (JunimoHostBridge.isEmbeddedSmapiHost && !AppModePreferences.useExternalStorageInEmbedded.value) {
+            return true
+        }
+        if (RootFileAccess.isAvailable() || ShizukuFileAccess.isAvailable()) return true
+        if (!needsStoragePermission(cinderboxMode)) return true
+        return SAFFileAccess.isAvailable(context)
+    }
 }
