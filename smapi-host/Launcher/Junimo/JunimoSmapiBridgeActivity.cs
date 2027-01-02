@@ -118,29 +118,27 @@ public sealed class JunimoSmapiBridgeActivity : AppCompatActivity
             return;
         }
 
-        // Launch game: refresh package info in case user just installed/updated Stardew Valley
-        GameApkTool.RefreshPackageInfo();
+        // Unified compatibility & runtime precheck via EngineManager
+        var compat = Launcher.Engine.EngineManager.Shared.CheckCompatibility();
         JunimoApplication.PushHostStateToKotlin(this);
-
-        if (!GameApkTool.IsInstalled)
+        if (!compat.IsCompatible)
         {
-            ToastNotifyTool.Notify("未检测到正版《星露谷物语》，请先安装游戏本体");
+            ToastNotifyTool.Notify(compat.Message);
             Finish();
             return;
         }
 
-        if (!GameApkTool.IsGameVersionSupport)
+        var rtCheck = Launcher.Engine.EngineManager.Shared.ValidateRuntime(this);
+        if (!rtCheck.IsValid)
         {
-            ToastNotifyTool.Notify(
-                $"当前游戏版本 {GameApkTool.CurrentGameVersion} 过低，需 {GameApkTool.SupportMinimumGameVersion} 或更高版本"
-            );
+            ToastNotifyTool.Notify(rtCheck.Summary);
             Finish();
             return;
         }
 
-        if (!SMAPIInstaller.IsInstalled || !SMAPIInstaller.IsSupportedVersion)
+        if (!Launcher.Engine.EngineManager.Shared.Lifecycle.TryBeginLaunch(out string? rejectReason))
         {
-            ToastNotifyTool.Notify("请先在「SMAPI 引擎中心」一键安装 SMAPI 核心");
+            ToastNotifyTool.Notify(rejectReason ?? "游戏正在启动中，请稍候");
             Finish();
             return;
         }
