@@ -87,6 +87,7 @@ public sealed class JunimoApplication : Application
         filter.AddAction(JunimoSmapiBridgeActivity.ActionRefreshHostState);
         filter.AddAction(JunimoSmapiBridgeActivity.ActionInstallSmapiZip);
         filter.AddAction(JunimoSmapiBridgeActivity.ActionUninstallSmapi);
+        filter.AddAction(Launcher.Engine.EngineManager.ActionGameLifecycleEvent);
         if (Build.VERSION.SdkInt >= BuildVersionCodes.Tiramisu)
         {
             RegisterReceiver(_commandReceiver, filter, ReceiverFlags.NotExported);
@@ -102,6 +103,15 @@ public sealed class JunimoApplication : Application
         public override void OnReceive(Context context, Intent intent)
         {
             string action = intent?.Action ?? "";
+            if (action == Launcher.Engine.EngineManager.ActionGameLifecycleEvent)
+            {
+                string stateRaw = intent?.GetStringExtra(Launcher.Engine.EngineManager.ExtraLifecycleState) ?? "Stopped";
+                int pid = intent?.GetIntExtra(Launcher.Engine.EngineManager.ExtraLifecyclePid, -1) ?? -1;
+                string err = intent?.GetStringExtra(Launcher.Engine.EngineManager.ExtraLifecycleError) ?? "";
+                Launcher.Engine.EngineManager.Shared.ApplyRemoteLifecycleEvent(stateRaw, pid, err);
+                PushGameLifecycleToKotlin(stateRaw, pid, err);
+                return;
+            }
             if (action == JunimoSmapiBridgeActivity.ActionRefreshHostState)
             {
                 GameApkTool.RefreshPackageInfo();
@@ -262,6 +272,39 @@ public sealed class JunimoApplication : Application
         finally
         {
             if (jMsg != IntPtr.Zero) JNIEnv.DeleteLocalRef(jMsg);
+        }
+    }
+
+    public static void PushGameLifecycleToKotlin(string stateName, int pid, string error)
+    {
+        IntPtr cls = JNIEnv.FindClass("com/sdvsync/runtime/JunimoHostBridge");
+        if (cls == IntPtr.Zero) return;
+        IntPtr jState = IntPtr.Zero;
+        IntPtr jErr = IntPtr.Zero;
+        try
+        {
+            IntPtr method = JNIEnv.GetStaticMethodID(
+                cls,
+                "updateGameLifecycleState",
+                "(Ljava/lang/String;ILjava/lang/String;)V"
+            );
+            if (method != IntPtr.Zero)
+            {
+                jState = JNIEnv.NewString(stateName ?? "Stopped");
+                jErr = JNIEnv.NewString(error ?? "");
+                JNIEnv.CallStaticVoidMethod(
+                    cls,
+                    method,
+                    new JValue(jState),
+                    new JValue(pid),
+                    new JValue(jErr)
+                );
+            }
+        }
+        finally
+        {
+            if (jState != IntPtr.Zero) JNIEnv.DeleteLocalRef(jState);
+            if (jErr != IntPtr.Zero) JNIEnv.DeleteLocalRef(jErr);
         }
     }
 }

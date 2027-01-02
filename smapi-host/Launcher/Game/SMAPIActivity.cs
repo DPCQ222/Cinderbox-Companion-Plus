@@ -66,6 +66,11 @@ public class SMAPIActivity : AndroidGameActivity
         Instance = this;
         ActivityTool.Init(this);
         RegisterGameBackProtection();
+        Launcher.Engine.EngineManager.BroadcastLifecycleEvent(
+            this,
+            Launcher.Engine.GameProcessState.Starting,
+            Android.OS.Process.MyPid()
+        );
 
         //ready
         LaunchGame();
@@ -135,6 +140,11 @@ public class SMAPIActivity : AndroidGameActivity
         }
 
         ScheduleGameProcessTeardown(150);
+        Launcher.Engine.EngineManager.BroadcastLifecycleEvent(
+            this,
+            Launcher.Engine.GameProcessState.Stopping,
+            Android.OS.Process.MyPid()
+        );
         FinishAndRemoveTask();
     }
 
@@ -149,6 +159,15 @@ public class SMAPIActivity : AndroidGameActivity
         // deadlocking the :game main Looper can never prevent process teardown.
         var killer = new System.Threading.Thread(() =>
         {
+            try
+            {
+                Launcher.Engine.EngineManager.BroadcastLifecycleEvent(
+                    this,
+                    Launcher.Engine.GameProcessState.Stopped,
+                    Android.OS.Process.MyPid()
+                );
+            }
+            catch { }
             try { System.Threading.Thread.Sleep(delayMs); } catch { }
             Android.OS.Process.KillProcess(Android.OS.Process.MyPid());
         })
@@ -244,8 +263,22 @@ public class SMAPIActivity : AndroidGameActivity
         var err = StartGameWithSMAPI();
         if (err != null)
         {
+            Launcher.Engine.EngineManager.BroadcastLifecycleEvent(
+                this,
+                Launcher.Engine.GameProcessState.Crashed,
+                Android.OS.Process.MyPid(),
+                err.Message
+            );
             ToastNotifyTool.Notify("error try run SMAPI: " + err.ToString());
             ErrorDialogTool.Show(err);
+        }
+        else
+        {
+            Launcher.Engine.EngineManager.BroadcastLifecycleEvent(
+                this,
+                Launcher.Engine.GameProcessState.Running,
+                Android.OS.Process.MyPid()
+            );
         }
     }
 

@@ -30,6 +30,23 @@ data class EngineOperationResult(
     val timestampMs: Long = System.currentTimeMillis()
 )
 
+enum class GameProcessLifecycleState {
+    STOPPED,
+    PREPARING,
+    STARTING,
+    RUNNING,
+    STOPPING,
+    CRASHED,
+    RECOVERING
+}
+
+data class GameLifecycleInfo(
+    val state: GameProcessLifecycleState = GameProcessLifecycleState.STOPPED,
+    val pid: Int = -1,
+    val lastError: String = "",
+    val updatedAtMs: Long = System.currentTimeMillis()
+)
+
 sealed class LaunchPrecheckResult {
     data object Ready : LaunchPrecheckResult()
     data object NotEmbeddedHost : LaunchPrecheckResult()
@@ -60,6 +77,9 @@ object JunimoHostBridge {
 
     private val _lastOperationResult = MutableStateFlow<EngineOperationResult?>(null)
     val lastOperationResult: StateFlow<EngineOperationResult?> = _lastOperationResult.asStateFlow()
+
+    private val _gameLifecycle = MutableStateFlow(GameLifecycleInfo())
+    val gameLifecycle: StateFlow<GameLifecycleInfo> = _gameLifecycle.asStateFlow()
 
     val isEmbeddedSmapiHost: Boolean
         get() = _hostState.value.isEmbeddedHost
@@ -145,6 +165,24 @@ object JunimoHostBridge {
     @JvmStatic
     fun setGameSessionActive(active: Boolean) {
         isGameSessionActive = active
+    }
+
+    @JvmStatic
+    fun updateGameLifecycleState(stateName: String?, pid: Int, error: String?) {
+        val parsed = runCatching {
+            GameProcessLifecycleState.valueOf(stateName?.trim()?.uppercase() ?: "STOPPED")
+        }.getOrDefault(GameProcessLifecycleState.STOPPED)
+        _gameLifecycle.value = GameLifecycleInfo(
+            state = parsed,
+            pid = pid,
+            lastError = error?.trim().orEmpty(),
+            updatedAtMs = System.currentTimeMillis()
+        )
+        isGameSessionActive = parsed == GameProcessLifecycleState.PREPARING ||
+            parsed == GameProcessLifecycleState.STARTING ||
+            parsed == GameProcessLifecycleState.RUNNING ||
+            parsed == GameProcessLifecycleState.STOPPING
+        AppLogger.i(TAG, "Game lifecycle -> $parsed (pid=$pid, active=$isGameSessionActive)")
     }
 
     fun precheckLaunch(): LaunchPrecheckResult {
