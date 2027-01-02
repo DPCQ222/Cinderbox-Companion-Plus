@@ -2,9 +2,12 @@ package com.sdvsync.mods
 
 import java.io.File
 import java.nio.file.Files
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
 import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -61,6 +64,83 @@ class ModArchiveExtractorTest {
             val extracted = File(destDir, "TestMod/manifest.json")
             assertTrue(extracted.isFile)
             assertEquals(String(payload), extracted.readText())
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `extract rejects unknown or corrupted archive format instead of falling back`() {
+        val tempRoot = Files.createTempDirectory("mod-unknown-test-").toFile()
+        try {
+            val badFile = File(tempRoot, "not-an-archive.bin").apply {
+                writeBytes(byteArrayOf(0x00, 0x11, 0x22, 0x33, 0x44))
+            }
+            val destDir = File(tempRoot, "out").apply { mkdirs() }
+            assertThrows(IllegalArgumentException::class.java) {
+                ModArchiveExtractor.extract(badFile, destDir)
+            }
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `extract blocks zip path traversal`() {
+        val tempRoot = Files.createTempDirectory("mod-zipslip-test-").toFile()
+        try {
+            val zipFile = File(tempRoot, "evil.zip")
+            ZipOutputStream(zipFile.outputStream()).use { zos ->
+                zos.putNextEntry(ZipEntry("../escaped.txt"))
+                zos.write("boom".toByteArray())
+                zos.closeEntry()
+            }
+            val destDir = File(tempRoot, "out").apply { mkdirs() }
+            assertThrows(SecurityException::class.java) {
+                ModArchiveExtractor.extract(zipFile, destDir)
+            }
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `extract blocks zip bomb exceeding max total bytes`() {
+        val tempRoot = Files.createTempDirectory("mod-zipbomb-bytes-").toFile()
+        try {
+            val zipFile = File(tempRoot, "bomb.zip")
+            ZipOutputStream(zipFile.outputStream()).use { zos ->
+                zos.putNextEntry(ZipEntry("TestMod/big.bin"))
+                zos.write(ByteArray(4096) { 0x41 })
+                zos.closeEntry()
+            }
+            val destDir = File(tempRoot, "out").apply { mkdirs() }
+            val tightLimits = ArchiveExtractLimits(maxTotalBytes = 1024L, maxEntryBytes = 2048L, maxEntries = 10)
+            assertThrows(SecurityException::class.java) {
+                ModArchiveExtractor.extract(zipFile, destDir, tightLimits)
+            }
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `extract blocks archive exceeding max entry count`() {
+        val tempRoot = Files.createTempDirectory("mod-zipbomb-count-").toFile()
+        try {
+            val zipFile = File(tempRoot, "many.zip")
+            ZipOutputStream(zipFile.outputStream()).use { zos ->
+                for (i in 1..6) {
+                    zos.putNextEntry(ZipEntry("TestMod/file_$i.txt"))
+                    zos.write("ok".toByteArray())
+                    zos.closeEntry()
+                }
+            }
+            val destDir = File(tempRoot, "out").apply { mkdirs() }
+            val tightLimits = ArchiveExtractLimits(maxTotalBytes = 1024 * 1024L, maxEntryBytes = 1024L, maxEntries = 3)
+            assertThrows(SecurityException::class.java) {
+                ModArchiveExtractor.extract(zipFile, destDir, tightLimits)
+            }
         } finally {
             tempRoot.deleteRecursively()
         }
