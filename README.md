@@ -32,7 +32,7 @@
 
 ## 下载与安装
 
-前往本仓库的 [Releases 页面](https://github.com/DPCQ222/Cinderbox-Companion-Plus/releases) 下载最新 `JunimoBox-v2.0.0-arm64.apk` 安装即可。
+前往本仓库的 [Releases 页面](https://github.com/DPCQ222/Junimo-Box/releases) 下载最新 `JunimoBox-v2.0.0-arm64.apk` 安装即可。
 1. 请先在手机上安装正版《星露谷物语》Android 版；
 2. 首次打开请按提示授予「所有文件访问权限」，并在 **工具箱 → SMAPI 引擎中心** 完成 SMAPI 核心安装即可启动游戏。
 
