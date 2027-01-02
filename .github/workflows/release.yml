@@ -89,6 +89,16 @@ jobs:
         run: |
           dotnet workload install android
           dotnet restore smapi-host/Launcher/Launcher.csproj -p:AndroidSdkDirectory="$ANDROID_HOME"
+          AUDIT_OUT=$(dotnet list smapi-host/Launcher/Launcher.csproj package --vulnerable --include-transitive 2>&1) || {
+            echo "::error::Production NuGet vulnerability audit failed to execute:"
+            echo "$AUDIT_OUT"
+            exit 1
+          }
+          echo "$AUDIT_OUT"
+          if echo "$AUDIT_OUT" | grep -Eqi "\b(Critical|High)\b"; then
+            echo "::error::Release blocked: Critical/High NuGet vulnerability detected in Launcher.csproj."
+            exit 1
+          fi
           MONO_PACK=$(find "$HOME/.nuget/packages/microsoft.netcore.app.runtime.mono.android-arm64/9.0.14" "$DOTNET_ROOT/packs/Microsoft.NETCore.App.Runtime.Mono.android-arm64/9.0.14" -name "libmonosgen-2.0.so" 2>/dev/null | head -n 1)
           if [ -z "$MONO_PACK" ]; then
             echo "::error::Could not locate Mono 9.0.14 libmonosgen-2.0.so to patch."

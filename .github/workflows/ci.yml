@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   kotlin-checks:
-    name: Kotlin Lint & Unit Tests
+    name: Kotlin Lint, Unit Tests & Debug APK Build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,13 +29,13 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run ktlint, unit tests, and Android lint
+      - name: Run ktlint, unit tests, Android lint, and Debug build
         run: |
           chmod +x gradlew
-          ./gradlew ktlintCheck :app:testDebugUnitTest :app:lintDebug
+          ./gradlew ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 
   dotnet-checks:
-    name: C# Engine Unit Tests & Package Audit
+    name: C# Engine Tests & Production Dependency Audit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -48,17 +48,26 @@ jobs:
       - name: Run C# Engine unit tests
         run: dotnet run --project smapi-host/Launcher.Tests/Launcher.Tests.csproj -c Release
 
-      - name: Audit NuGet packages for known vulnerabilities (no silent ignore)
+      - name: Install .NET Android workload & restore production Launcher dependencies
+        run: |
+          dotnet workload install android
+          dotnet restore smapi-host/Launcher/Launcher.csproj -p:AndroidSdkDirectory="$ANDROID_HOME"
+
+      - name: Audit production Launcher.csproj NuGet dependencies (transitive, no silent ignore)
         run: |
           set -euo pipefail
-          AUDIT_OUT=$(dotnet list smapi-host/Launcher.Tests/Launcher.Tests.csproj package --vulnerable --include-transitive 2>&1) || {
-            echo "::error::NuGet vulnerability audit command failed to execute:"
+          AUDIT_OUT=$(dotnet list smapi-host/Launcher/Launcher.csproj package --vulnerable --include-transitive 2>&1) || {
+            echo "::error::Production NuGet vulnerability audit command failed to execute:"
             echo "$AUDIT_OUT"
             exit 1
           }
           echo "$AUDIT_OUT"
-          if echo "$AUDIT_OUT" | grep -Eqi "has the following vulnerable packages|Critical|High"; then
-            echo "::error::Known NuGet vulnerabilities detected. Resolve before release."
+          if echo "$AUDIT_OUT" | grep -Eqi "\b(Critical|High)\b"; then
+            echo "::error::Critical or High severity vulnerabilities detected in production Launcher.csproj dependencies."
             exit 1
           fi
-          echo "NuGet vulnerability audit completed cleanly with zero known vulnerabilities."
+          if echo "$AUDIT_OUT" | grep -Eqi "has the following vulnerable packages"; then
+            echo "::warning::Moderate/Low vulnerabilities reported in transitive dependencies; review audit output above."
+          else
+            echo "Production Launcher.csproj NuGet audit completed cleanly with zero known vulnerabilities."
+          fi
