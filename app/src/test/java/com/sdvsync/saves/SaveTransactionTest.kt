@@ -20,7 +20,9 @@ class SaveTransactionTest {
     private class LocalDirStrategy(
         var failWriteFileName: String? = null,
         var failSwapRename: Boolean = false,
-        var failRollbackRename: Boolean = false
+        var failRollbackRename: Boolean = false,
+        var corruptLiveFileAfterSwap: String? = null,
+        var deleteLiveFileAfterSwap: String? = null
     ) : FileAccessStrategy {
         override val name: String = "TestLocal"
         override suspend fun exists(file: File): Boolean = file.exists()
@@ -45,7 +47,17 @@ class SaveTransactionTest {
         override suspend fun renameFile(from: File, to: File): Boolean {
             if (failSwapRename && from.name.contains(SaveFileManager.STAGE_MARKER)) return false
             if (failRollbackRename && from.name.contains(SaveFileManager.PREV_MARKER)) return false
-            return from.renameTo(to)
+            val ok = from.renameTo(to)
+            if (ok && from.name.contains(SaveFileManager.STAGE_MARKER)) {
+                corruptLiveFileAfterSwap?.let { targetName ->
+                    val f = File(to, targetName)
+                    if (f.exists()) f.writeBytes("CORRUPTED".toByteArray())
+                }
+                deleteLiveFileAfterSwap?.let { targetName ->
+                    File(to, targetName).delete()
+                }
+            }
+            return ok
         }
 
         override suspend fun mkdirs(dir: File): Boolean = dir.mkdirs() || dir.isDirectory
@@ -65,7 +77,6 @@ class SaveTransactionTest {
             )
             assertTrue(mgr.writeLocalSave("Farm_1", original))
 
-            // Now fail on the 3rd file during replacement
             strategy.failWriteFileName = "Farm_1_old"
             val updated = mapOf(
                 "SaveGameInfo" to "<new-info/>".toByteArray(),
@@ -74,16 +85,57 @@ class SaveTransactionTest {
             )
             assertFalse(mgr.writeLocalSave("Farm_1", updated))
 
-            // Original save must be 100% intact with zero mixed files
             val after = mgr.readLocalSave("Farm_1")
             assertEquals(original.keys, after.keys)
             assertArrayEquals(original["SaveGameInfo"], after["SaveGameInfo"])
             assertArrayEquals(original["Farm_1"], after["Farm_1"])
             assertArrayEquals(original["Farm_1_old"], after["Farm_1_old"])
+            assertTrue(root.listFiles()?.none { it.name.contains(SaveFileManager.STAGE_MARKER) } == true)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 
-            // Staging dir must be cleaned up
-            val leftovers = root.listFiles()?.filter { it.name.contains(SaveFileManager.STAGE_MARKER) }.orEmpty()
-            assertTrue(leftovers.isEmpty())
+    @Test
+    fun `post-swap live SHA-256 mismatch rolls back to verified original save`() = runBlocking {
+        val root = Files.createTempDirectory("save-tx-livecorrupt-").toFile()
+        try {
+            val strategy = LocalDirStrategy()
+            val mgr = SaveFileManager(SaveMetadataParser()) { SaveLocation(strategy, root.absolutePath) }
+
+            val original = mapOf("SaveGameInfo" to "v1-info".toByteArray(), "Farm_1" to "v1-body".toByteArray())
+            assertTrue(mgr.writeLocalSave("Farm_1", original))
+
+            // Simulate swap succeeding, but live file corrupted before final verification
+            strategy.corruptLiveFileAfterSwap = "Farm_1"
+            val updated = mapOf("SaveGameInfo" to "v2-info".toByteArray(), "Farm_1" to "v2-body".toByteArray())
+            assertFalse(mgr.writeLocalSave("Farm_1", updated))
+
+            val after = mgr.readLocalSave("Farm_1")
+            assertArrayEquals("v1-info".toByteArray(), after["SaveGameInfo"])
+            assertArrayEquals("v1-body".toByteArray(), after["Farm_1"])
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `post-swap missing file in live dir rolls back to verified original save`() = runBlocking {
+        val root = Files.createTempDirectory("save-tx-livemissing-").toFile()
+        try {
+            val strategy = LocalDirStrategy()
+            val mgr = SaveFileManager(SaveMetadataParser()) { SaveLocation(strategy, root.absolutePath) }
+
+            val original = mapOf("SaveGameInfo" to "v1-info".toByteArray(), "Farm_1" to "v1-body".toByteArray())
+            assertTrue(mgr.writeLocalSave("Farm_1", original))
+
+            strategy.deleteLiveFileAfterSwap = "Farm_1"
+            val updated = mapOf("SaveGameInfo" to "v2-info".toByteArray(), "Farm_1" to "v2-body".toByteArray())
+            assertFalse(mgr.writeLocalSave("Farm_1", updated))
+
+            val after = mgr.readLocalSave("Farm_1")
+            assertArrayEquals("v1-info".toByteArray(), after["SaveGameInfo"])
+            assertArrayEquals("v1-body".toByteArray(), after["Farm_1"])
         } finally {
             root.deleteRecursively()
         }
@@ -112,37 +164,81 @@ class SaveTransactionTest {
     }
 
     @Test
-    fun `rollback failure retains backup and restart recovery restores save idempotently`() = runBlocking {
-        val root = Files.createTempDirectory("save-tx-recover-").toFile()
+    fun `rollback failure persists RECOVERY_REQUIRED journal and restart recovery restores idempotently`() =
+        runBlocking {
+            val root = Files.createTempDirectory("save-tx-recover-").toFile()
+            try {
+                val strategy = LocalDirStrategy()
+                val mgr = SaveFileManager(SaveMetadataParser()) { SaveLocation(strategy, root.absolutePath) }
+
+                val original = mapOf("SaveGameInfo" to "v1".toByteArray(), "Farm_1" to "body1".toByteArray())
+                assertTrue(mgr.writeLocalSave("Farm_1", original))
+
+                strategy.failSwapRename = true
+                strategy.failRollbackRename = true
+                val updated = mapOf("SaveGameInfo" to "v2".toByteArray(), "Farm_1" to "body2".toByteArray())
+                assertFalse(mgr.writeLocalSave("Farm_1", updated))
+                assertFalse(File(root, "Farm_1").exists())
+
+                // Journal must persist RECOVERY_REQUIRED
+                val journalFile = File(root, "${SaveFileManager.JOURNAL_PREFIX}Farm_1${SaveFileManager.JOURNAL_SUFFIX}")
+                assertTrue(journalFile.isFile)
+                val parsed = SaveTransactionJournal.fromJsonBytes(journalFile.readBytes())
+                assertEquals(SaveTransactionPhase.RECOVERY_REQUIRED, parsed?.phase)
+
+                // Simulate app restart when filesystem recovers
+                strategy.failSwapRename = false
+                strategy.failRollbackRename = false
+                val report1 = mgr.recoverIncompleteTransactions()
+                assertEquals(listOf("Farm_1"), report1.restoredSaves)
+                assertTrue(report1.failedRecoveries.isEmpty())
+                assertFalse(journalFile.exists())
+
+                val restored = mgr.readLocalSave("Farm_1")
+                assertArrayEquals("v1".toByteArray(), restored["SaveGameInfo"])
+                assertArrayEquals("body1".toByteArray(), restored["Farm_1"])
+
+                // Repeated recovery must be idempotent
+                val report2 = mgr.recoverIncompleteTransactions()
+                assertTrue(report2.restoredSaves.isEmpty())
+                assertTrue(report2.failedRecoveries.isEmpty())
+            } finally {
+                root.deleteRecursively()
+            }
+        }
+
+    @Test
+    fun `crash during COMMITTED cleanup finalizes cleanly on restart without losing new save`() = runBlocking {
+        val root = Files.createTempDirectory("save-tx-committed-").toFile()
         try {
             val strategy = LocalDirStrategy()
             val mgr = SaveFileManager(SaveMetadataParser()) { SaveLocation(strategy, root.absolutePath) }
 
-            val original = mapOf("SaveGameInfo" to "v1".toByteArray(), "Farm_1" to "body1".toByteArray())
-            assertTrue(mgr.writeLocalSave("Farm_1", original))
+            val liveDir = File(root, "Farm_1").apply { mkdirs() }
+            File(liveDir, "SaveGameInfo").writeBytes("new-info".toByteArray())
+            val staleBackup = File(root, ".Farm_1${SaveFileManager.PREV_MARKER}abcd1234").apply { mkdirs() }
+            File(staleBackup, "SaveGameInfo").writeBytes("old-info".toByteArray())
 
-            // Both swap AND rollback fail -> target missing, .junimo_prev_* retained
-            strategy.failSwapRename = true
-            strategy.failRollbackRename = true
-            val updated = mapOf("SaveGameInfo" to "v2".toByteArray(), "Farm_1" to "body2".toByteArray())
-            assertFalse(mgr.writeLocalSave("Farm_1", updated))
-            assertFalse(File(root, "Farm_1").exists())
+            val journal = SaveTransactionJournal(
+                txId = "abcd1234",
+                createdAtIso = "2027-01-02T00:00:00Z",
+                operationType = "WRITE_LOCAL_SAVE",
+                saveFolderName = "Farm_1",
+                stagingDirName = ".Farm_1${SaveFileManager.STAGE_MARKER}abcd1234",
+                backupDirName = staleBackup.name,
+                expectedHashes = mapOf("SaveGameInfo" to SaveIntegrityUtil.sha256Hex("new-info".toByteArray())),
+                expectedSizes = mapOf("SaveGameInfo" to 8),
+                backupHashes = mapOf("SaveGameInfo" to SaveIntegrityUtil.sha256Hex("old-info".toByteArray())),
+                phase = SaveTransactionPhase.COMMITTED
+            )
+            val jFile = File(root, "${SaveFileManager.JOURNAL_PREFIX}Farm_1${SaveFileManager.JOURNAL_SUFFIX}")
+            jFile.writeBytes(journal.toJsonBytes())
 
-            // Simulate app restart when filesystem recovers
-            strategy.failSwapRename = false
-            strategy.failRollbackRename = false
-            val report1 = mgr.recoverIncompleteTransactions()
-            assertEquals(listOf("Farm_1"), report1.restoredSaves)
-            assertTrue(report1.failedRecoveries.isEmpty())
-
-            val restored = mgr.readLocalSave("Farm_1")
-            assertArrayEquals("v1".toByteArray(), restored["SaveGameInfo"])
-            assertArrayEquals("body1".toByteArray(), restored["Farm_1"])
-
-            // Repeated recovery must be a clean no-op
-            val report2 = mgr.recoverIncompleteTransactions()
-            assertTrue(report2.restoredSaves.isEmpty())
-            assertTrue(report2.failedRecoveries.isEmpty())
+            val report = mgr.recoverIncompleteTransactions()
+            assertEquals(listOf("Farm_1"), report.finalizedCommits)
+            assertFalse(staleBackup.exists())
+            assertFalse(jFile.exists())
+            assertArrayEquals("new-info".toByteArray(), mgr.readLocalSave("Farm_1")["SaveGameInfo"])
         } finally {
             root.deleteRecursively()
         }
@@ -186,12 +282,7 @@ class SaveTransactionTest {
         assertNull(verifySaveFilesMatch(expected, expected))
         assertNotNull(verifySaveFilesMatch(expected, emptyMap()))
         assertNotNull(verifySaveFilesMatch(expected, mapOf("SaveGameInfo" to "hello".toByteArray())))
-        assertNotNull(
-            verifySaveFilesMatch(
-                expected,
-                expected + ("ExtraFile" to "x".toByteArray())
-            )
-        )
+        assertNotNull(verifySaveFilesMatch(expected, expected + ("ExtraFile" to "x".toByteArray())))
         assertNotNull(
             verifySaveFilesMatch(
                 expected,
