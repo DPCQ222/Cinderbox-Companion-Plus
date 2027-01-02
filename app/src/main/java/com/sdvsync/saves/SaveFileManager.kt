@@ -5,6 +5,16 @@ import com.sdvsync.fileaccess.EmbeddedAppStorageAccess
 import com.sdvsync.fileaccess.FileAccessStrategy
 import com.sdvsync.logging.AppLogger
 import java.io.File
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+data class TransactionRecoveryReport(
+    val restoredSaves: List<String> = emptyList(),
+    val cleanedArtifacts: List<String> = emptyList(),
+    val failedRecoveries: List<String> = emptyList()
+)
 
 class SaveFileManager(private val metadataParser: SaveMetadataParser, private val resolveLocation: () -> SaveLocation) {
     companion object {
@@ -12,6 +22,9 @@ class SaveFileManager(private val metadataParser: SaveMetadataParser, private va
         const val SDV_SAVE_PATH =
             "/storage/emulated/0/Android/data/com.chucklefish.stardewvalley/files/Saves"
         const val CINDERBOX_SAVE_PATH = CinderboxPaths.SAVES_DIR
+        internal const val STAGE_MARKER = ".junimo_stage_"
+        internal const val PREV_MARKER = ".junimo_prev_"
+        private val saveWriteLocks = ConcurrentHashMap<String, Mutex>()
     }
 
     /** True when SAF points to a staging directory instead of the game folder. */
@@ -23,27 +36,88 @@ class SaveFileManager(private val metadataParser: SaveMetadataParser, private va
         }
 
     /**
+     * Detect and safely recover incomplete save replacement transactions left behind
+     * by process termination or I/O failures.
+     * - If a backup (.<save>.junimo_prev_<tx>) exists and <save> is missing, restore it.
+     * - If <save> already exists, clean up stale staging/backup artifacts.
+     */
+    suspend fun recoverIncompleteTransactions(): TransactionRecoveryReport {
+        val (fileAccess, basePath) = resolveLocation()
+        val savesDir = File(basePath)
+        val dirs = fileAccess.listDirectories(savesDir) ?: return TransactionRecoveryReport()
+
+        val restored = mutableListOf<String>()
+        val cleaned = mutableListOf<String>()
+        val failed = mutableListOf<String>()
+
+        // 1. Recover any orphaned backup directory whose target save is missing
+        val prevDirs = dirs.filter { it.startsWith(".") && it.contains(PREV_MARKER) }.sortedDescending()
+        for (prevName in prevDirs) {
+            val saveName = prevName.removePrefix(".").substringBefore(PREV_MARKER)
+            if (saveName.isBlank()) continue
+            val lock = saveWriteLocks.computeIfAbsent(saveName) { Mutex() }
+            lock.withLock {
+                val prevFile = File(savesDir, prevName)
+                val targetFile = File(savesDir, saveName)
+                if (!fileAccess.exists(prevFile)) return@withLock
+                if (!fileAccess.exists(targetFile)) {
+                    if (fileAccess.renameFile(prevFile, targetFile)) {
+                        AppLogger.w(TAG, "Recovered interrupted save '$saveName' from $prevName")
+                        restored.add(saveName)
+                    } else {
+                        AppLogger.e(TAG, "Failed to recover interrupted save '$saveName' from $prevName")
+                        failed.add(saveName)
+                    }
+                } else {
+                    if (fileAccess.deleteFile(prevFile)) {
+                        cleaned.add(prevName)
+                    }
+                }
+            }
+        }
+
+        // 2. Clean up orphaned staging directories (never promoted to live)
+        val stageDirs = dirs.filter { it.startsWith(".") && it.contains(STAGE_MARKER) }
+        for (stageName in stageDirs) {
+            val stageFile = File(savesDir, stageName)
+            if (fileAccess.exists(stageFile) && fileAccess.deleteFile(stageFile)) {
+                cleaned.add(stageName)
+            }
+        }
+
+        return TransactionRecoveryReport(
+            restoredSaves = restored,
+            cleanedArtifacts = cleaned,
+            failedRecoveries = failed
+        )
+    }
+
+    /**
      * List all local saves with their metadata.
+     * Automatically recovers any interrupted transactions first.
      */
     suspend fun listLocalSaves(): List<LocalSave> {
+        recoverIncompleteTransactions()
         val (fileAccess, basePath) = resolveLocation()
         val savesDir = File(basePath)
         val folders = fileAccess.listDirectories(savesDir) ?: return emptyList()
         AppLogger.d(TAG, "listLocalSaves: found ${folders.size} folders in $basePath")
 
-        return folders.mapNotNull { folderName ->
-            val saveDir = File(savesDir, folderName)
-            val infoFile = File(saveDir, "SaveGameInfo")
+        return folders
+            .filterNot { it.startsWith(".") && (it.contains(STAGE_MARKER) || it.contains(PREV_MARKER)) }
+            .mapNotNull { folderName ->
+                val saveDir = File(savesDir, folderName)
+                val infoFile = File(saveDir, "SaveGameInfo")
 
-            val infoData = fileAccess.readFile(infoFile) ?: return@mapNotNull null
-            val metadata = metadataParser.parseFromBytes(infoData) ?: return@mapNotNull null
+                val infoData = fileAccess.readFile(infoFile) ?: return@mapNotNull null
+                val metadata = metadataParser.parseFromBytes(infoData) ?: return@mapNotNull null
 
-            LocalSave(
-                folderName = folderName,
-                metadata = metadata,
-                directory = saveDir
-            )
-        }
+                LocalSave(
+                    folderName = folderName,
+                    metadata = metadata,
+                    directory = saveDir
+                )
+            }
     }
 
     /**
@@ -72,48 +146,132 @@ class SaveFileManager(private val metadataParser: SaveMetadataParser, private va
     }
 
     /**
-     * Write save files to the local game directory (or staging directory).
-     * Creates the save folder if it doesn't exist.
+     * Transactional multi-file save replacement:
+     * 1. Acquire per-save lock
+     * 2. Write complete file set into isolated staging directory
+     * 3. Re-read & verify staging file count, names, sizes, and SHA-256
+     * 4. Preserve existing live save directory as recoverable backup
+     * 5. Swap staging directory into live target
+     * 6. Roll back to backup if swap fails
+     * 7. Clean up backup only after live target is verified active
      */
     suspend fun writeLocalSave(saveFolderName: String, files: Map<String, ByteArray>): Boolean {
         requireSafeName(saveFolderName)
-        val (fileAccess, basePath) = resolveLocation()
-        val saveDir = File(basePath, saveFolderName)
-
         files.keys.forEach(::requireSafeName)
         require(files.isNotEmpty()) { "No save files to write" }
 
-        // Ensure directory exists
-        val mkdirsResult = fileAccess.mkdirs(saveDir)
-        AppLogger.d(
-            TAG,
-            "writeLocalSave($saveFolderName): mkdirs=${if (mkdirsResult) "created" else "already exists or failed"}"
-        )
+        val lock = saveWriteLocks.computeIfAbsent(saveFolderName) { Mutex() }
+        return lock.withLock {
+            val txId = UUID.randomUUID().toString().take(8)
+            val (fileAccess, basePath) = resolveLocation()
+            val savesRoot = File(basePath)
+            val targetDir = File(savesRoot, saveFolderName)
+            val stagingDir = File(savesRoot, ".$saveFolderName$STAGE_MARKER$txId")
+            val prevDir = File(savesRoot, ".$saveFolderName$PREV_MARKER$txId")
 
-        // Write each file atomically (temp file then rename)
-        for ((filename, data) in files) {
-            val targetFile = File(saveDir, filename)
-            val tempFile = File(saveDir, "$filename.sdvsync_tmp")
-
-            // Write to temp file
-            if (!fileAccess.writeFile(tempFile, data)) {
-                AppLogger.e(TAG, "writeLocalSave: temp write failed for $filename (${data.size} bytes)")
-                return false
-            }
-
-            // Rename temp to target (atomic on same filesystem)
-            if (!fileAccess.renameFile(tempFile, targetFile)) {
-                AppLogger.w(TAG, "writeLocalSave: rename failed for $filename, falling back to direct write")
-                fileAccess.deleteFile(tempFile)
-                if (!fileAccess.writeFile(targetFile, data)) {
-                    AppLogger.e(TAG, "writeLocalSave: direct write also failed for $filename")
-                    return false
+            try {
+                fileAccess.mkdirs(savesRoot)
+                if (!fileAccess.mkdirs(stagingDir) && !fileAccess.exists(stagingDir)) {
+                    AppLogger.e(TAG, "[tx=$txId] Failed to create staging dir for $saveFolderName")
+                    return@withLock false
                 }
+
+                // Step 2: Write every file into isolated staging directory
+                val expectedHashes = LinkedHashMap<String, String>(files.size)
+                for ((filename, data) in files) {
+                    val stagedFile = File(stagingDir, filename)
+                    if (!fileAccess.writeFile(stagedFile, data)) {
+                        AppLogger.e(TAG, "[tx=$txId] Staging write failed for $filename (${data.size}B); aborting")
+                        fileAccess.deleteFile(stagingDir)
+                        return@withLock false
+                    }
+                    expectedHashes[filename] = SaveIntegrityUtil.sha256Hex(data)
+                }
+
+                // Step 3: Verify staging completeness (file set, sizes, and SHA-256)
+                val stagedNames = fileAccess.listFiles(stagingDir)?.toSet()
+                if (stagedNames == null || stagedNames != files.keys) {
+                    AppLogger.e(
+                        TAG,
+                        "[tx=$txId] Staging file set mismatch for $saveFolderName " +
+                            "(expected=${files.size}, actual=${stagedNames?.size ?: -1})"
+                    )
+                    fileAccess.deleteFile(stagingDir)
+                    return@withLock false
+                }
+                for ((filename, expectedBytes) in files) {
+                    val readBack = fileAccess.readFile(File(stagingDir, filename))
+                    if (readBack == null ||
+                        readBack.size != expectedBytes.size ||
+                        SaveIntegrityUtil.sha256Hex(readBack) != expectedHashes[filename]
+                    ) {
+                        AppLogger.e(TAG, "[tx=$txId] Staging SHA-256/size verification failed for $filename")
+                        fileAccess.deleteFile(stagingDir)
+                        return@withLock false
+                    }
+                }
+
+                // Step 4: Preserve recoverable copy of existing save directory
+                val hadExisting = fileAccess.exists(targetDir)
+                if (hadExisting) {
+                    if (!fileAccess.renameFile(targetDir, prevDir)) {
+                        AppLogger.e(
+                            TAG,
+                            "[tx=$txId] Failed to move existing save '$saveFolderName' to backup; leaving live save untouched"
+                        )
+                        fileAccess.deleteFile(stagingDir)
+                        return@withLock false
+                    }
+                }
+
+                // Step 5: Promote verified staging directory to live target
+                if (!fileAccess.renameFile(stagingDir, targetDir)) {
+                    AppLogger.e(TAG, "[tx=$txId] Failed to swap staging into '$saveFolderName'; rolling back")
+                    if (hadExisting) {
+                        val rolledBack = fileAccess.renameFile(prevDir, targetDir)
+                        if (rolledBack) {
+                            AppLogger.w(TAG, "[tx=$txId] Rollback succeeded for '$saveFolderName'")
+                        } else {
+                            AppLogger.e(
+                                TAG,
+                                "[tx=$txId] CRITICAL: Rollback failed for '$saveFolderName'; backup retained at ${prevDir.name}"
+                            )
+                        }
+                    }
+                    fileAccess.deleteFile(stagingDir)
+                    return@withLock false
+                }
+
+                // Step 6: Only after live target is in place, clean up old backup
+                if (hadExisting && fileAccess.exists(prevDir)) {
+                    if (!fileAccess.deleteFile(prevDir)) {
+                        AppLogger.w(
+                            TAG,
+                            "[tx=$txId] Live swap succeeded but failed to delete old backup ${prevDir.name}"
+                        )
+                    }
+                }
+
+                AppLogger.i(
+                    TAG,
+                    "[tx=$txId] Transactional save write succeeded for $saveFolderName (${files.size} files)"
+                )
+                true
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "[tx=$txId] Transactional save write threw exception for $saveFolderName", e)
+                runCatching {
+                    if (fileAccess.exists(prevDir) && !fileAccess.exists(targetDir)) {
+                        fileAccess.renameFile(prevDir, targetDir)
+                    }
+                }
+                runCatching {
+                    if (fileAccess.exists(stagingDir)) {
+                        fileAccess.deleteFile(stagingDir)
+                    }
+                }
+                false
             }
         }
-
-        AppLogger.d(TAG, "writeLocalSave($saveFolderName): wrote ${files.size} files successfully")
-        return true
     }
 
     /**
