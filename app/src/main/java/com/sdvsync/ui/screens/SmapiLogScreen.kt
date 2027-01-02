@@ -398,6 +398,9 @@ private fun SmapiDiagnosticsCard(
                             SmapiDiagnosticKind.RUNTIME_ERROR ->
                                 stringResource(R.string.smapi_diag_runtime_error, item.errorCount)
 
+                            SmapiDiagnosticKind.WARNING ->
+                                "警告 (x${item.errorCount})"
+
                             SmapiDiagnosticKind.UNKNOWN ->
                                 stringResource(R.string.smapi_diag_unknown)
                         }

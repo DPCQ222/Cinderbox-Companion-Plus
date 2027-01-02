@@ -11,6 +11,7 @@ enum class SmapiDiagnosticKind {
     INVALID_MANIFEST,
     NOT_SMAPI_MOD,
     RUNTIME_ERROR,
+    WARNING,
     UNKNOWN
 }
 
@@ -97,7 +98,65 @@ object SmapiLogAnalyzer {
     )
     private val MISSING_CONTENT_PACK_REGEX = Regex("""requires '([^']+)'""", RegexOption.IGNORE_CASE)
     private val RUNTIME_ERROR_REGEX = Regex("""^\[\d{2}:\d{2}:\d{2}\s+ERROR\s+([^\]]+)\]\s*(.*)$""")
+    private val RUNTIME_WARN_REGEX = Regex("""^\[\d{2}:\d{2}:\d{2}\s+WARN\s+([^\]]+)\]\s*(.*)$""")
     private val GENERIC_SOURCES = setOf("smapi", "game")
+
+    fun analyzeWarnings(rawText: String, limit: Int = 15): List<SmapiDiagnosticItem> {
+        if (rawText.isBlank()) return emptyList()
+        val counts = linkedMapOf<String, Int>()
+        val firstDetail = mutableMapOf<String, String>()
+        for (line in rawText.lines()) {
+            val match = RUNTIME_WARN_REGEX.find(line) ?: continue
+            val source = match.groupValues[1].trim()
+            if (source.lowercase(Locale.ROOT) in GENERIC_SOURCES) continue
+            val detail = match.groupValues[2].trim()
+            counts[source] = (counts[source] ?: 0) + 1
+            firstDetail.putIfAbsent(source, detail)
+        }
+        return counts.entries
+            .sortedByDescending { it.value }
+            .take(limit)
+            .map { (source, count) ->
+                SmapiDiagnosticItem(
+                    modName = source,
+                    kind = SmapiDiagnosticKind.WARNING,
+                    detail = firstDetail[source].orEmpty(),
+                    errorCount = count
+                )
+            }
+    }
+
+    fun buildDiagnosticReport(rawText: String, installedMods: List<InstalledMod> = emptyList()): String {
+        val errors = analyze(rawText, installedMods)
+        val warnings = analyzeWarnings(rawText)
+        val timings = analyzeStartupTimings(rawText, limit = 8)
+        return buildString {
+            appendLine("# Junimo Box SMAPI 诊断报告")
+            appendLine("- 严重错误 / 跳过模组: ${errors.size}")
+            appendLine("- 警告分类: ${warnings.size}")
+            appendLine()
+            if (errors.isNotEmpty()) {
+                appendLine("## 错误与加载失败")
+                errors.forEach { item ->
+                    appendLine("- [${item.kind}] ${item.modName} (x${item.errorCount}): ${item.detail}")
+                }
+                appendLine()
+            }
+            if (warnings.isNotEmpty()) {
+                appendLine("## 警告汇总（非致命）")
+                warnings.forEach { item ->
+                    appendLine("- [WARN] ${item.modName} (x${item.errorCount}): ${item.detail}")
+                }
+                appendLine()
+            }
+            if (timings.isNotEmpty()) {
+                appendLine("## 启动耗时排行")
+                timings.forEach { t ->
+                    appendLine("- ${t.modName}: ${t.durationMs} ms")
+                }
+            }
+        }
+    }
 
     fun analyze(rawText: String, installedMods: List<InstalledMod> = emptyList()): List<SmapiDiagnosticItem> {
         if (rawText.isBlank()) return emptyList()

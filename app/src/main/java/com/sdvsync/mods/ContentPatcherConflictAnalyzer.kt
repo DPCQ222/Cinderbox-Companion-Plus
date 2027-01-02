@@ -5,7 +5,7 @@ import java.io.File
 import java.util.Locale
 import org.json.JSONObject
 
-enum class ConflictSeverity { HIGH, MEDIUM }
+enum class ConflictSeverity { HIGH, MEDIUM, LOW }
 
 data class ContentPatcherConflict(
     val targetAsset: String,
@@ -21,7 +21,7 @@ data class ContentPatcherConflict(
  */
 object ContentPatcherConflictAnalyzer {
 
-    private val WATCHED_ACTIONS = setOf("load", "editimage")
+    private val WATCHED_ACTIONS = setOf("load", "editimage", "editdata", "editmap")
 
     fun analyzeInstalledMods(mods: List<InstalledMod>): List<ContentPatcherConflict> {
         val enabledMods = mods.filter { it.enabled }
@@ -70,7 +70,15 @@ object ContentPatcherConflictAnalyzer {
             val distinctMods = entries.map { it.first }.distinct()
             if (distinctMods.size < 2) return@mapNotNull null
             val hasLoad = entries.any { it.second.equals("Load", ignoreCase = true) }
-            val severity = if (hasLoad) ConflictSeverity.HIGH else ConflictSeverity.MEDIUM
+            val hasImageOrMap = entries.any {
+                it.second.equals("EditImage", ignoreCase = true) ||
+                    it.second.equals("EditMap", ignoreCase = true)
+            }
+            val severity = when {
+                hasLoad -> ConflictSeverity.HIGH
+                hasImageOrMap -> ConflictSeverity.MEDIUM
+                else -> ConflictSeverity.LOW
+            }
             ContentPatcherConflict(
                 targetAsset = targetKey,
                 severity = severity,

@@ -58,4 +58,50 @@ class ModDependencyAnalyzerTest {
         assertTrue(diagnostics["dup.mod"]?.duplicateUniqueId == true)
         assertFalse(diagnostics.containsKey("Pathoschild.ContentPatcher"))
     }
+
+    @Test
+    fun `detects outdated dependency versions, SMAPI api incompatibility, and circular dependencies`() {
+        val mods = listOf(
+            InstalledMod(
+                manifest = ModManifest(
+                    name = "ModA",
+                    author = "A",
+                    version = "1.0.0",
+                    uniqueID = "Mod.A",
+                    description = "",
+                    minimumApiVersion = "4.2.0",
+                    dependencies = listOf(
+                        ModDependency("Mod.B", minimumVersion = "2.0.0", isRequired = true)
+                    )
+                ),
+                folderName = "ModA",
+                folderPath = "/Mods/ModA",
+                enabled = true
+            ),
+            InstalledMod(
+                manifest = ModManifest(
+                    name = "ModB",
+                    author = "B",
+                    version = "1.5.0",
+                    uniqueID = "Mod.B",
+                    description = "",
+                    dependencies = listOf(
+                        ModDependency("Mod.A", isRequired = true)
+                    )
+                ),
+                folderName = "ModB",
+                folderPath = "/Mods/ModB",
+                enabled = true
+            )
+        )
+
+        val diagnostics = analyzeModDiagnostics(mods, installedSmapiVersion = "4.1.10")
+        val diagA = requireNotNull(diagnostics["Mod.A"])
+        assertEquals(1, diagA.outdatedDependencies.size)
+        assertTrue(diagA.incompatibleApiVersion != null)
+        assertTrue(diagA.circularDependencies.contains("Mod.B"))
+
+        val diagB = requireNotNull(diagnostics["Mod.B"])
+        assertTrue(diagB.circularDependencies.contains("Mod.A"))
+    }
 }
