@@ -86,10 +86,12 @@ jobs:
 
       - name: Install .NET Android workload & patch Mono 9.0.14 runtime
         if: steps.config.outputs.can_build_release == 'true'
+        working-directory: smapi-host
         run: |
+          dotnet --version
           dotnet workload install android
-          dotnet restore smapi-host/Launcher/Launcher.csproj -p:AndroidSdkDirectory="$ANDROID_HOME"
-          AUDIT_OUT=$(dotnet list smapi-host/Launcher/Launcher.csproj package --vulnerable --include-transitive 2>&1) || {
+          dotnet restore Launcher/Launcher.csproj -p:AndroidSdkDirectory="$ANDROID_HOME"
+          AUDIT_OUT=$(dotnet list Launcher/Launcher.csproj package --vulnerable --include-transitive 2>&1) || {
             echo "::error::Production NuGet vulnerability audit failed to execute:"
             echo "$AUDIT_OUT"
             exit 1
@@ -106,7 +108,7 @@ jobs:
           fi
           echo "Patching $MONO_PACK"
           cp "$MONO_PACK" "$MONO_PACK.bak"
-          cp smapi-host/SharedLibs/native/arm64-v8a/libmonosgen-2.0.so "$MONO_PACK"
+          cp SharedLibs/native/arm64-v8a/libmonosgen-2.0.so "$MONO_PACK"
 
       - name: Restore compile-time Stardew assemblies (never committed)
         if: steps.config.outputs.can_build_release == 'true'

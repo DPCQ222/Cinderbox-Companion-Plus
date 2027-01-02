@@ -49,14 +49,17 @@ jobs:
         run: dotnet run --project smapi-host/Launcher.Tests/Launcher.Tests.csproj -c Release
 
       - name: Install .NET Android workload & restore production Launcher dependencies
+        working-directory: smapi-host
         run: |
+          dotnet --version
           dotnet workload install android
-          dotnet restore smapi-host/Launcher/Launcher.csproj -p:AndroidSdkDirectory="$ANDROID_HOME"
+          dotnet restore Launcher/Launcher.csproj -p:AndroidSdkDirectory="$ANDROID_HOME"
 
       - name: Audit production Launcher.csproj NuGet dependencies (transitive, no silent ignore)
+        working-directory: smapi-host
         run: |
           set -euo pipefail
-          AUDIT_OUT=$(dotnet list smapi-host/Launcher/Launcher.csproj package --vulnerable --include-transitive 2>&1) || {
+          AUDIT_OUT=$(dotnet list Launcher/Launcher.csproj package --vulnerable --include-transitive 2>&1) || {
             echo "::error::Production NuGet vulnerability audit command failed to execute:"
             echo "$AUDIT_OUT"
             exit 1
