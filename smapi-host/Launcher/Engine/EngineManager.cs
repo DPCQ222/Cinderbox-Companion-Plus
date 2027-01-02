@@ -46,7 +46,7 @@ public sealed class EngineManager
         if (!nativeCheck.IsValid)
             return nativeCheck;
 
-        string? smapiDir = FileTool.SafeExternalFilesDirPath;
+        string? smapiDir = context.GetExternalFilesDir(null)?.AbsolutePath;
         if (!string.IsNullOrWhiteSpace(smapiDir))
         {
             string internalDir = Path.Combine(smapiDir, "smapi-internal");
