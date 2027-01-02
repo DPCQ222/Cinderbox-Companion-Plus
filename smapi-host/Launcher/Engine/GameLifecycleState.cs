@@ -31,8 +31,8 @@ public sealed record LifecycleTransitionResult(
 
 /// <summary>
 /// Thread-safe finite state machine for the isolated :game process lifecycle.
-/// Enforces per-launch SessionId isolation, strict legal state transitions,
-/// startup & recovery timeouts, and unexpected-exit detection.
+/// Enforces per-launch SessionId &amp; PID isolation, strict legal state transitions,
+/// startup and recovery timeouts, and unexpected-exit detection.
 /// </summary>
 public sealed class GameLifecycleStateMachine
 {
@@ -81,7 +81,7 @@ public sealed class GameLifecycleStateMachine
             GameProcessState.Running => to is GameProcessState.Stopping or GameProcessState.Crashed or GameProcessState.Stopped,
             GameProcessState.Stopping => to is GameProcessState.Stopped or GameProcessState.Crashed,
             GameProcessState.Crashed => to is GameProcessState.Recovering or GameProcessState.Preparing or GameProcessState.Stopped,
-            GameProcessState.Recovering => to is GameProcessState.Stopped or GameProcessState.Preparing or GameProcessState.Crashed,
+            GameProcessState.Recovering => to is GameProcessState.Starting or GameProcessState.Stopped or GameProcessState.Preparing or GameProcessState.Crashed,
             _ => false
         };
     }
@@ -134,14 +134,40 @@ public sealed class GameLifecycleStateMachine
         LifecycleTransitionResult result;
         lock (_gate)
         {
-            // Strict session isolation: ignore delayed events from old sessions
-            if (!string.IsNullOrEmpty(_sessionId) &&
-                !string.IsNullOrEmpty(eventSessionId) &&
-                !string.Equals(_sessionId, eventSessionId, StringComparison.Ordinal))
+            // Strict session isolation: when a session exists or is active, missing/empty/mismatched SessionId is ALWAYS rejected
+            if (string.IsNullOrWhiteSpace(eventSessionId))
+            {
+                return new LifecycleTransitionResult(
+                    Accepted: false,
+                    Reason: "Rejected lifecycle event with missing or empty SessionId",
+                    Snapshot: BuildSnapshotLocked()
+                );
+            }
+
+            if (string.IsNullOrEmpty(_sessionId) || _state == GameProcessState.Stopped)
+            {
+                return new LifecycleTransitionResult(
+                    Accepted: false,
+                    Reason: $"Rejected event for ended/inactive session '{eventSessionId}'",
+                    Snapshot: BuildSnapshotLocked()
+                );
+            }
+
+            if (!string.Equals(_sessionId, eventSessionId, StringComparison.Ordinal))
             {
                 return new LifecycleTransitionResult(
                     Accepted: false,
                     Reason: $"Ignored stale event from session '{eventSessionId}' (active='{_sessionId}')",
+                    Snapshot: BuildSnapshotLocked()
+                );
+            }
+
+            // Strict PID isolation: once active session has bound a PID, events from a different PID are rejected
+            if (_gamePid is int activePid && activePid > 0 && pid is int eventPid && eventPid > 0 && eventPid != activePid)
+            {
+                return new LifecycleTransitionResult(
+                    Accepted: false,
+                    Reason: $"Rejected lifecycle event with mismatched PID {eventPid} (active PID={activePid})",
                     Snapshot: BuildSnapshotLocked()
                 );
             }

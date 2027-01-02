@@ -187,11 +187,20 @@ internal static class EngineTests
         Assert.Equal(GameProcessState.Running, fsm.Snapshot.State);
         Assert.Equal(2222, fsm.Snapshot.GamePid);
 
+        // Null / empty SessionId MUST be rejected while Session 2 is active
+        Assert.False(fsm.ApplySessionEvent(null, GameProcessState.Stopped).Accepted);
+        Assert.False(fsm.ApplySessionEvent("", GameProcessState.Crashed, error: "bogus").Accepted);
+        Assert.False(fsm.ApplySessionEvent("   ", GameProcessState.Stopping).Accepted);
+
+        // Correct SessionId but wrong PID MUST be rejected
+        Assert.False(fsm.ApplySessionEvent(session2, GameProcessState.Stopping, pid: 9999).Accepted);
+        Assert.Equal(GameProcessState.Running, fsm.Snapshot.State);
+
         // Unexpected process death detected by health probe
         Assert.True(fsm.CheckProcessHealth(pid => pid != 2222));
         Assert.Equal(GameProcessState.Crashed, fsm.Snapshot.State);
 
-        // Recovery flow + recovery timeout
+        // Recovery flow -> Starting allowed, and recovery timeout detected
         Assert.True(fsm.ApplySessionEvent(session2, GameProcessState.Recovering).Accepted);
         fakeNow += 6_000L;
         Assert.True(fsm.EvaluateTimeout());

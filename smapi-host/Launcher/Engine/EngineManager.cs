@@ -12,7 +12,7 @@ namespace Launcher.Engine;
 /// <summary>
 /// Unified Android SMAPI Engine Manager facade.
 /// Coordinates compatibility checks, runtime validation, per-session :game lifecycle
-/// with automatic timeout & process-liveness monitoring.
+/// with automatic timeout and process-liveness monitoring.
 /// </summary>
 public sealed class EngineManager
 {
@@ -45,6 +45,15 @@ public sealed class EngineManager
                 isPidAlive: pid => IsGameProcessAlive(appContext, pid),
                 pollIntervalMs: 2500
             );
+        }
+    }
+
+    public void StopAutoMonitor()
+    {
+        lock (_monitorLock)
+        {
+            _monitor?.Dispose();
+            _monitor = null;
         }
     }
 
