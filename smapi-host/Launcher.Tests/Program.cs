@@ -32,11 +32,29 @@ internal static class Assert
 
 internal static class EngineTests
 {
-    private static byte[] MakeFakePe(int size = 2048)
+    private static byte[] MakeFakePeClr(bool includePeSig = true, bool includeClrHeader = true, ushort machine = 0x014C, int size = 2048)
     {
         var data = new byte[size];
         data[0] = 0x4D; // 'M'
         data[1] = 0x5A; // 'Z'
+        int peOffset = 0x80;
+        BitConverter.GetBytes(peOffset).CopyTo(data, 0x3C);
+        if (includePeSig)
+        {
+            data[peOffset] = (byte)'P';
+            data[peOffset + 1] = (byte)'E';
+            data[peOffset + 2] = 0;
+            data[peOffset + 3] = 0;
+            BitConverter.GetBytes(machine).CopyTo(data, peOffset + 4);
+            // PE32 optional header magic = 0x010B at peOffset + 24
+            BitConverter.GetBytes((ushort)0x010B).CopyTo(data, peOffset + 24);
+            if (includeClrHeader)
+            {
+                int clrDirOffset = peOffset + 24 + 96 + (14 * 8);
+                BitConverter.GetBytes((uint)0x2008).CopyTo(data, clrDirOffset);     // CLR RVA
+                BitConverter.GetBytes((uint)72).CopyTo(data, clrDirOffset + 4);     // CLR Size
+            }
+        }
         return data;
     }
 
@@ -95,7 +113,7 @@ internal static class EngineTests
     }
 
     [TestCase]
-    public static void RuntimeValidator_ValidatesPeHeadersArm64ElfAndSha256()
+    public static void RuntimeValidator_ValidatesPeClrHeadersArm64ElfAndHonestSha256()
     {
         var validator = new RuntimeValidator();
         string tempDir = Path.Combine(Path.GetTempPath(), "junimo-rt-test-" + Guid.NewGuid().ToString("N"));
@@ -106,19 +124,31 @@ internal static class EngineTests
             Assert.False(missingRes.IsValid);
             Assert.Equal(RuntimeCheckCategory.FileMissing, missingRes.Category);
 
-            // Non-PE garbage file should fail even if >= 1024 bytes
-            File.WriteAllBytes(Path.Combine(tempDir, "StardewModdingAPI.dll"), MakeFakePe());
-            File.WriteAllBytes(Path.Combine(tempDir, "StardewModdingAPI.Toolkit.dll"), MakeFakePe());
-            File.WriteAllBytes(Path.Combine(tempDir, "StardewModdingAPI.Toolkit.CoreInterfaces.dll"), new byte[2048]);
-            var badHeader = validator.ValidateSmapiDirectory(tempDir);
-            Assert.False(badHeader.IsValid);
-            Assert.Equal(RuntimeCheckCategory.FileCorrupted, badHeader.Category);
+            // File with ONLY MZ header (no PE signature) MUST be rejected!
+            File.WriteAllBytes(Path.Combine(tempDir, "StardewModdingAPI.dll"), MakeFakePeClr());
+            File.WriteAllBytes(Path.Combine(tempDir, "StardewModdingAPI.Toolkit.dll"), MakeFakePeClr());
+            File.WriteAllBytes(Path.Combine(tempDir, "StardewModdingAPI.Toolkit.CoreInterfaces.dll"), MakeFakePeClr(includePeSig: false));
+            var onlyMz = validator.ValidateSmapiDirectory(tempDir);
+            Assert.False(onlyMz.IsValid);
+            Assert.Equal(RuntimeCheckCategory.FileCorrupted, onlyMz.Category);
 
-            // Valid PE headers pass and return SHA-256 map
-            File.WriteAllBytes(Path.Combine(tempDir, "StardewModdingAPI.Toolkit.CoreInterfaces.dll"), MakeFakePe());
-            var okRes = validator.ValidateSmapiDirectory(tempDir);
-            Assert.True(okRes.IsValid);
-            Assert.Equal(RuntimeCheckCategory.Ok, okRes.Category);
+            // File with PE signature but NO CLR header MUST be rejected!
+            File.WriteAllBytes(Path.Combine(tempDir, "StardewModdingAPI.Toolkit.CoreInterfaces.dll"), MakeFakePeClr(includeClrHeader: false));
+            var noClr = validator.ValidateSmapiDirectory(tempDir);
+            Assert.False(noClr.IsValid);
+            Assert.Equal(RuntimeCheckCategory.FileCorrupted, noClr.Category);
+
+            // Valid PE+CLR headers WITHOUT trusted SHA-256 -> passes structure check, honestly marked UnverifiedNoTrustedHash
+            File.WriteAllBytes(Path.Combine(tempDir, "StardewModdingAPI.Toolkit.CoreInterfaces.dll"), MakeFakePeClr());
+            var unverifiedRes = validator.ValidateSmapiDirectory(tempDir);
+            Assert.True(unverifiedRes.IsValid);
+            Assert.Equal(IntegrityStatus.UnverifiedNoTrustedHash, unverifiedRes.Integrity);
+
+            // Valid PE+CLR headers WITH matching trusted SHA-256 -> VerifiedWithTrustedHash
+            var trustedMap = new Dictionary<string, string>(unverifiedRes.ComputedSha256!);
+            var verifiedRes = validator.ValidateSmapiDirectory(tempDir, trustedMap);
+            Assert.True(verifiedRes.IsValid);
+            Assert.Equal(IntegrityStatus.VerifiedWithTrustedHash, verifiedRes.Integrity);
 
             // Wrong expected SHA-256 fails with ChecksumMismatch
             var badSha = validator.ValidateSmapiDirectory(
@@ -127,6 +157,7 @@ internal static class EngineTests
             );
             Assert.False(badSha.IsValid);
             Assert.Equal(RuntimeCheckCategory.ChecksumMismatch, badSha.Category);
+            Assert.Equal(IntegrityStatus.ChecksumMismatch, badSha.Integrity);
 
             // x86_64 ELF (e_machine=62) must fail ArchitectureMismatch
             string soPath = Path.Combine(tempDir, "libmonosgen-2.0.so");
@@ -135,12 +166,16 @@ internal static class EngineTests
             Assert.False(wrongArch.IsValid);
             Assert.Equal(RuntimeCheckCategory.ArchitectureMismatch, wrongArch.Category);
 
-            // ARM64 ELF (e_machine=183) passes with matching SHA-256
+            // ARM64 ELF without trusted hash -> UnverifiedNoTrustedHash; with trusted hash -> VerifiedWithTrustedHash
             File.WriteAllBytes(soPath, MakeFakeElf(eMachine: 183));
+            var okNativeNoHash = validator.ValidateNativeLibrary(tempDir);
+            Assert.True(okNativeNoHash.IsValid);
+            Assert.Equal(IntegrityStatus.UnverifiedNoTrustedHash, okNativeNoHash.Integrity);
+
             string actualSoSha = RuntimeValidator.ComputeSha256Hex(soPath);
-            var okNative = validator.ValidateNativeLibrary(tempDir, expectedSha256: actualSoSha);
-            Assert.True(okNative.IsValid);
-            Assert.Equal(RuntimeCheckCategory.Ok, okNative.Category);
+            var okNativeVerified = validator.ValidateNativeLibrary(tempDir, trustedSha256: actualSoSha);
+            Assert.True(okNativeVerified.IsValid);
+            Assert.Equal(IntegrityStatus.VerifiedWithTrustedHash, okNativeVerified.Integrity);
         }
         finally
         {
