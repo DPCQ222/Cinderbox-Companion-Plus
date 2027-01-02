@@ -59,8 +59,8 @@ commonAndroid.apply {
 if (isJunimoAarBuild) {
     extensions.configure<LibraryExtension>("android") {
         defaultConfig {
-            buildConfigField("String", "VERSION_NAME", "\"2.1.1\"")
-            buildConfigField("int", "VERSION_CODE", "39")
+            buildConfigField("String", "VERSION_NAME", "\"2.1.2\"")
+            buildConfigField("int", "VERSION_CODE", "40")
             consumerProguardFiles("proguard-rules.pro")
         }
         buildTypes {
@@ -74,8 +74,8 @@ if (isJunimoAarBuild) {
         defaultConfig {
             applicationId = "com.sdvsync.plus"
             targetSdk = 35
-            versionCode = 39
-            versionName = "2.1.1"
+            versionCode = 40
+            versionName = "2.1.2"
         }
 
         signingConfigs {
