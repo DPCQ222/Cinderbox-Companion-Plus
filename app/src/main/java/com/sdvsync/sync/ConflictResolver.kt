@@ -38,6 +38,7 @@ internal fun decideSyncDirection(cloudMeta: SaveMetadata?, localMeta: SaveMetada
 /**
  * Three-way conflict detector comparing local hash, cloud hash, and last synced baseline hash.
  * Detects true two-way divergence instead of relying solely on daysPlayed or timestamps.
+ * Conservative policy: when both sides exist and hashes cannot be reliably compared, returns CONFLICT.
  */
 internal fun decideThreeWaySyncDirection(
     localHash: String?,
@@ -46,10 +47,24 @@ internal fun decideThreeWaySyncDirection(
     cloudMeta: SaveMetadata?,
     localMeta: SaveMetadata?
 ): SyncDirection {
-    if (localHash != null && cloudHash != null && localHash == cloudHash) {
+    val hasLocal = !localHash.isNullOrBlank()
+    val hasCloud = !cloudHash.isNullOrBlank()
+
+    // Single-sided cases
+    if (hasCloud && !hasLocal && localMeta == null) return SyncDirection.PULL
+    if (hasLocal && !hasCloud && cloudMeta == null) return SyncDirection.PUSH
+    if (!hasLocal && !hasCloud && localMeta == null && cloudMeta == null) return SyncDirection.SKIP
+
+    // If both sides exist but either hash is missing/unreadable, never auto-overwrite
+    if (!hasLocal || !hasCloud) {
+        return SyncDirection.CONFLICT
+    }
+
+    if (localHash == cloudHash) {
         return SyncDirection.SKIP
     }
-    if (!baselineHash.isNullOrBlank() && !localHash.isNullOrBlank() && !cloudHash.isNullOrBlank()) {
+
+    if (!baselineHash.isNullOrBlank()) {
         val localChanged = localHash != baselineHash
         val cloudChanged = cloudHash != baselineHash
         return when {
@@ -59,15 +74,10 @@ internal fun decideThreeWaySyncDirection(
             else -> SyncDirection.CONFLICT
         }
     }
+
+    // No baseline yet, and hashes differ: never treat as SKIP even if daysPlayed/farmerName match
     val metaDecision = decideSyncDirection(cloudMeta, localMeta)
-    if (metaDecision == SyncDirection.SKIP &&
-        !localHash.isNullOrBlank() &&
-        !cloudHash.isNullOrBlank() &&
-        localHash != cloudHash
-    ) {
-        return SyncDirection.CONFLICT
-    }
-    return metaDecision
+    return if (metaDecision == SyncDirection.SKIP) SyncDirection.CONFLICT else metaDecision
 }
 
 internal fun isCloudVersionNewerMajorMinor(cloudVersion: String, localVersion: String?): Boolean {

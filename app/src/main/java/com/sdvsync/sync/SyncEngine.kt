@@ -65,6 +65,15 @@ class SyncEngine(
     }
 
     /**
+     * Strict post-write integrity verification:
+     * ensures non-empty file set, exact filename set match, exact file sizes, and per-file + combined SHA-256.
+     */
+    internal fun verifyWrittenSaveIntegrity(
+        expectedFiles: Map<String, ByteArray>,
+        actualFiles: Map<String, ByteArray>
+    ): String? = verifySaveFilesMatch(expectedFiles, actualFiles)
+
+    /**
      * Save a dedicated conflict-resolution snapshot of the current local save.
      */
     suspend fun createConflictCopy(saveFolderName: String): Boolean = withSaveLock(saveFolderName) {
@@ -186,20 +195,25 @@ class SyncEngine(
                 )
             }
 
-            // Post-write SHA-256 verification
-            val expectedHash = computeBytesHash(cloudFiles)
-            val verifiedLocal = saveFileManager.readLocalSave(saveFolderName)
-            val writtenHash = if (verifiedLocal.isNotEmpty()) computeBytesHash(verifiedLocal) else ""
-            if (writtenHash.isNotEmpty() && writtenHash != expectedHash) {
-                AppLogger.e(
-                    TAG,
-                    "pullSave post-write SHA-256 mismatch for $saveFolderName: $writtenHash != $expectedHash"
-                )
+            // Strict post-write integrity verification: exact file set, sizes, and per-file + combined SHA-256
+            val verifiedLocal = try {
+                saveFileManager.readLocalSave(saveFolderName)
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "pullSave post-write re-read failed for $saveFolderName", e)
                 return@withSaveLock SyncResult.Error(
                     context.getString(R.string.sync_error_write_failed),
                     SyncErrorCategory.WRITE_FAILED
                 )
             }
+            val integrityError = verifyWrittenSaveIntegrity(cloudFiles, verifiedLocal)
+            if (integrityError != null) {
+                AppLogger.e(TAG, "pullSave post-write integrity check failed for $saveFolderName: $integrityError")
+                return@withSaveLock SyncResult.Error(
+                    context.getString(R.string.sync_error_write_failed),
+                    SyncErrorCategory.WRITE_FAILED
+                )
+            }
+            val expectedHash = computeBytesHash(cloudFiles)
             backupManager.saveSyncBaselineHash(saveFolderName, expectedHash)
 
             val dayInfo = cloudMeta?.let { formatDisplayDate(it) }
@@ -272,37 +286,11 @@ class SyncEngine(
             val cloudSaves = cloudService.listCloudSaves()
             val cloudFileList = cloudSaves[saveFolderName]
 
-            // Step 3: Conflict check (only when !force)
-            if (!force && cloudFileList != null) {
-                val cloudInfoFile = cloudFileList.find { it.baseName == "SaveGameInfo" }
-                if (cloudInfoFile != null) {
-                    val cloudInfoData = cloudService.downloadFile(cloudInfoFile.fullPath)
-                    val cloudMeta = metadataParser.parseFromBytes(cloudInfoData)
-
-                    if (cloudMeta != null && localMeta != null) {
-                        val comparison = conflictResolver.compare(cloudMeta, localMeta)
-                        if (comparison.direction == SyncDirection.CONFLICT) {
-                            return@withSaveLock SyncResult.NeedsConflictResolution(comparison)
-                        }
-                        if (comparison.direction == SyncDirection.PULL) {
-                            return@withSaveLock SyncResult.Error(
-                                context.getString(R.string.sync_error_cloud_newer),
-                                SyncErrorCategory.CLOUD_NEWER
-                            )
-                        }
-                        if (comparison.direction == SyncDirection.SKIP) {
-                            return@withSaveLock SyncResult.Success(context.getString(R.string.sync_already_in_sync))
-                        }
-                    }
-                }
-            }
-
-            // Step 4: Back up existing cloud save before overwriting
+            // Step 3: Download existing cloud files once for unified 3-way conflict check AND pre-push backup
+            val existingCloudFiles = mutableMapOf<String, ByteArray>()
             if (cloudFileList != null && cloudFileList.isNotEmpty()) {
                 try {
                     onProgress?.invoke(context.getString(R.string.sync_progress_backing_up_cloud))
-
-                    val cloudFiles = mutableMapOf<String, ByteArray>()
                     cloudFileList.forEachIndexed { index, file ->
                         onProgress?.invoke(
                             context.getString(
@@ -311,12 +299,52 @@ class SyncEngine(
                                 cloudFileList.size
                             )
                         )
-                        val data = cloudService.downloadFile(file.fullPath)
-                        cloudFiles[file.baseName] = data
+                        existingCloudFiles[file.baseName] = cloudService.downloadFile(file.fullPath)
                     }
+                } catch (e: Exception) {
+                    AppLogger.e(TAG, "pushSave: cloud fetch for conflict/backup failed for $saveFolderName", e)
+                    return@withSaveLock SyncResult.Error(
+                        context.getString(R.string.sync_error_backup_failed, e.message ?: "Unknown error"),
+                        SyncErrorCategory.BACKUP_FAILED
+                    )
+                }
+            }
 
-                    backupManager.backupSaveData(saveFolderName, cloudFiles, SnapshotOperationType.PRE_PUSH)
-                    AppLogger.d(TAG, "pushSave: backed up ${cloudFiles.size} cloud files for $saveFolderName")
+            // Unified 3-way conflict check (same decision engine as pullSave)
+            if (!force && existingCloudFiles.isNotEmpty()) {
+                val cloudInfoData = existingCloudFiles["SaveGameInfo"]
+                val cloudMeta = cloudInfoData?.let { metadataParser.parseFromBytes(it) }
+                val localHash = computeBytesHash(localFiles)
+                val cloudHash = computeBytesHash(existingCloudFiles)
+                val baselineHash = backupManager.getSyncBaselineHash(saveFolderName)
+
+                val threeWay = decideThreeWaySyncDirection(
+                    localHash = localHash,
+                    cloudHash = cloudHash,
+                    baselineHash = baselineHash,
+                    cloudMeta = cloudMeta,
+                    localMeta = localMeta
+                )
+                val comparison = conflictResolver.compare(cloudMeta, localMeta).copy(direction = threeWay)
+                if (threeWay == SyncDirection.CONFLICT) {
+                    return@withSaveLock SyncResult.NeedsConflictResolution(comparison)
+                }
+                if (threeWay == SyncDirection.PULL) {
+                    return@withSaveLock SyncResult.Error(
+                        context.getString(R.string.sync_error_cloud_newer),
+                        SyncErrorCategory.CLOUD_NEWER
+                    )
+                }
+                if (threeWay == SyncDirection.SKIP) {
+                    return@withSaveLock SyncResult.Success(context.getString(R.string.sync_already_in_sync))
+                }
+            }
+
+            // Step 4: Back up existing cloud save before overwriting
+            if (existingCloudFiles.isNotEmpty()) {
+                try {
+                    backupManager.backupSaveData(saveFolderName, existingCloudFiles, SnapshotOperationType.PRE_PUSH)
+                    AppLogger.d(TAG, "pushSave: backed up ${existingCloudFiles.size} cloud files for $saveFolderName")
                 } catch (e: Exception) {
                     AppLogger.e(TAG, "pushSave: cloud backup failed for $saveFolderName, aborting push", e)
                     return@withSaveLock SyncResult.Error(
@@ -382,4 +410,45 @@ class SyncEngine(
         }
         return context.getString(R.string.save_display_date, seasonName, meta.dayOfMonth, meta.year)
     }
+}
+
+/**
+ * Pure verification helper checking exact file set, per-file byte size, per-file SHA-256,
+ * and combined SHA-256. Empty hashes, missing files, or extra files are always rejected.
+ */
+internal fun verifySaveFilesMatch(expectedFiles: Map<String, ByteArray>, actualFiles: Map<String, ByteArray>): String? {
+    if (expectedFiles.isEmpty()) return "Expected save file set is empty"
+    if (actualFiles.isEmpty()) return "Re-read local save returned empty file set"
+
+    val missing = expectedFiles.keys - actualFiles.keys
+    if (missing.isNotEmpty()) {
+        return "Missing written save files: ${missing.sorted().joinToString()}"
+    }
+    val extra = actualFiles.keys - expectedFiles.keys
+    if (extra.isNotEmpty()) {
+        return "Unexpected leftover save files: ${extra.sorted().joinToString()}"
+    }
+
+    val expectedHashes = LinkedHashMap<String, String>(expectedFiles.size)
+    val actualHashes = LinkedHashMap<String, String>(actualFiles.size)
+    for ((name, expectedBytes) in expectedFiles) {
+        val actualBytes = actualFiles[name] ?: return "Missing written file: $name"
+        if (actualBytes.size != expectedBytes.size) {
+            return "File size mismatch for $name (expected=${expectedBytes.size}, actual=${actualBytes.size})"
+        }
+        val expSha = SaveIntegrityUtil.sha256Hex(expectedBytes)
+        val actSha = SaveIntegrityUtil.sha256Hex(actualBytes)
+        if (expSha.isBlank() || actSha.isBlank() || actSha != expSha) {
+            return "SHA-256 mismatch for $name"
+        }
+        expectedHashes[name] = expSha
+        actualHashes[name] = actSha
+    }
+
+    val expCombined = computeCombinedSaveHash(expectedHashes)
+    val actCombined = computeCombinedSaveHash(actualHashes)
+    if (expCombined.isBlank() || actCombined.isBlank() || actCombined != expCombined) {
+        return "Combined save SHA-256 verification failed"
+    }
+    return null
 }
