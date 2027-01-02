@@ -10,7 +10,6 @@
 		<SupportedOSPlatformVersion>28.0</SupportedOSPlatformVersion>
 		<!-- arm64 only (ข้อกำหนดโปรเจกต์): ไม่มี x86_64 ใน Release APK -->
 		<RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
-		<AndroidSigningKeyStore>debug.keystore</AndroidSigningKeyStore>
 		<PackageIcon>smapi_icon.png</PackageIcon>
 		<Version></Version>
 
@@ -37,13 +36,27 @@
 		<PublishTrimmed>False</PublishTrimmed>
 		<AndroidEnableSGenConcurrent>True</AndroidEnableSGenConcurrent>
 		<AndroidKeyStore>True</AndroidKeyStore>
-		<AndroidSigningStorePass>android</AndroidSigningStorePass>
-		<AndroidSigningKeyAlias>androiddebugkey</AndroidSigningKeyAlias>
-		<AndroidSigningKeyPass>android</AndroidSigningKeyPass>
+		<!-- Never silently fall back to public debug.keystore in Release builds.
+		     Pass JUNIMO_KEYSTORE_PATH/JUNIMO_STORE_PASSWORD/JUNIMO_KEY_ALIAS/JUNIMO_KEY_PASSWORD
+		     (or explicit -p:AllowDebugSigning=true for local dev testing only). -->
+		<AndroidSigningKeyStore Condition="'$(JUNIMO_KEYSTORE_PATH)' != ''">$(JUNIMO_KEYSTORE_PATH)</AndroidSigningKeyStore>
+		<AndroidSigningStorePass Condition="'$(JUNIMO_STORE_PASSWORD)' != ''">$(JUNIMO_STORE_PASSWORD)</AndroidSigningStorePass>
+		<AndroidSigningKeyAlias Condition="'$(JUNIMO_KEY_ALIAS)' != ''">$(JUNIMO_KEY_ALIAS)</AndroidSigningKeyAlias>
+		<AndroidSigningKeyPass Condition="'$(JUNIMO_KEY_PASSWORD)' != ''">$(JUNIMO_KEY_PASSWORD)</AndroidSigningKeyPass>
+		<AndroidSigningKeyStore Condition="'$(AndroidSigningKeyStore)' == '' and '$(AllowDebugSigning)' == 'true'">debug.keystore</AndroidSigningKeyStore>
+		<AndroidSigningStorePass Condition="'$(AndroidSigningStorePass)' == '' and '$(AllowDebugSigning)' == 'true'">android</AndroidSigningStorePass>
+		<AndroidSigningKeyAlias Condition="'$(AndroidSigningKeyAlias)' == '' and '$(AllowDebugSigning)' == 'true'">androiddebugkey</AndroidSigningKeyAlias>
+		<AndroidSigningKeyPass Condition="'$(AndroidSigningKeyPass)' == '' and '$(AllowDebugSigning)' == 'true'">android</AndroidSigningKeyPass>
 		<IsAotCompatible>False</IsAotCompatible>
 		<AndroidEnableProfiledAot>False</AndroidEnableProfiledAot>
 		<RunAOTCompilation>False</RunAOTCompilation>
 	</PropertyGroup>
+	<Target Name="ValidateReleaseSigning" BeforeTargets="CoreBuild" Condition="'$(Configuration)' == 'Release' and '$(AllowDebugSigning)' != 'true'">
+		<Error Condition="'$(AndroidSigningKeyStore)' == '' or !Exists('$(AndroidSigningKeyStore)')"
+		       Text="Release build requires a valid signing keystore via JUNIMO_KEYSTORE_PATH (or explicit -p:AllowDebugSigning=true for local non-release testing)." />
+		<Error Condition="$([System.String]::Copy('$(AndroidSigningKeyStore)').EndsWith('debug.keystore', System.StringComparison.OrdinalIgnoreCase))"
+		       Text="Release build must NOT use public debug.keystore. Provide a release keystore via JUNIMO_KEYSTORE_PATH." />
+	</Target>
 	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Dev|AnyCPU'">
 		<!-- Dev คือ debug mode หลักของโปรเจกต์ จึงต้องมี DEBUG ให้โค้ด debug-only (เช่น McpDebugReceiver) ถูกคอมไพล์ด้วย -->
 		<DefineConstants>$(DefineConstants);DEBUG</DefineConstants>
@@ -59,6 +72,7 @@
 		<AndroidEnableSGenConcurrent>True</AndroidEnableSGenConcurrent>
 		<AndroidCreatePackagePerAbi>False</AndroidCreatePackagePerAbi>
 		<AndroidKeyStore>True</AndroidKeyStore>
+		<AndroidSigningKeyStore>debug.keystore</AndroidSigningKeyStore>
 		<AndroidSigningStorePass>android</AndroidSigningStorePass>
 		<AndroidSigningKeyAlias>androiddebugkey</AndroidSigningKeyAlias>
 		<AndroidSigningKeyPass>android</AndroidSigningKeyPass>
