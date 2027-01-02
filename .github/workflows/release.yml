@@ -41,8 +41,43 @@ jobs:
       - name: Run C# Engine unit tests
         run: dotnet run --project smapi-host/Launcher.Tests/Launcher.Tests.csproj -c Release
 
+      - name: Validate release signing & build secrets
+        id: config
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          STARDEW_ASSEMBLIES_ZIP_BASE64: ${{ secrets.STARDEW_ASSEMBLIES_ZIP_BASE64 }}
+        run: |
+          HAS_KS=false
+          HAS_STORE_PASS=false
+          HAS_KEY_PASS=false
+          HAS_ASSEMBLIES=false
+
+          [ -n "$KEYSTORE_BASE64" ] && HAS_KS=true
+          [ -n "$STORE_PASSWORD" ] && HAS_STORE_PASS=true
+          [ -n "$KEY_PASSWORD" ] && HAS_KEY_PASS=true
+          [ -n "$STARDEW_ASSEMBLIES_ZIP_BASE64" ] && HAS_ASSEMBLIES=true
+
+          # Detect partial signing configuration explicitly (fail fast instead of ambiguous error)
+          if [ "$HAS_KS" = "true" ] || [ "$HAS_STORE_PASS" = "true" ] || [ "$HAS_KEY_PASS" = "true" ]; then
+            if [ "$HAS_KS" != "true" ] || [ "$HAS_STORE_PASS" != "true" ] || [ "$HAS_KEY_PASS" != "true" ]; then
+              echo "::error::Partial signing configuration detected (KEYSTORE_BASE64=$HAS_KS, STORE_PASSWORD=$HAS_STORE_PASS, KEY_PASSWORD=$HAS_KEY_PASS). Configure all required signing secrets."
+              exit 1
+            fi
+          fi
+
+          if [ "$HAS_KS" = "true" ] && [ "$HAS_ASSEMBLIES" = "true" ]; then
+            echo "can_build_release=true" >> "$GITHUB_OUTPUT"
+            echo "Signing and Stardew compile-time assembly secrets verified."
+          else
+            echo "can_build_release=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping signed APK build: missing secrets (keystore=$HAS_KS, assemblies=$HAS_ASSEMBLIES)."
+          fi
+
       - name: Decode Release Keystore
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        if: steps.config.outputs.can_build_release == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
@@ -50,17 +85,21 @@ jobs:
           echo "JUNIMO_KEYSTORE_PATH=/tmp/junimo-release.jks" >> "$GITHUB_ENV"
 
       - name: Install .NET Android workload & patch Mono 9.0.14 runtime
-        if: ${{ secrets.STARDEW_ASSEMBLIES_ZIP_BASE64 != '' && secrets.KEYSTORE_BASE64 != '' }}
+        if: steps.config.outputs.can_build_release == 'true'
         run: |
           dotnet workload install android
           dotnet restore smapi-host/Launcher/Launcher.csproj -p:AndroidSdkDirectory="$ANDROID_HOME"
           MONO_PACK=$(find "$HOME/.nuget/packages/microsoft.netcore.app.runtime.mono.android-arm64/9.0.14" "$DOTNET_ROOT/packs/Microsoft.NETCore.App.Runtime.Mono.android-arm64/9.0.14" -name "libmonosgen-2.0.so" 2>/dev/null | head -n 1)
+          if [ -z "$MONO_PACK" ]; then
+            echo "::error::Could not locate Mono 9.0.14 libmonosgen-2.0.so to patch."
+            exit 1
+          fi
           echo "Patching $MONO_PACK"
           cp "$MONO_PACK" "$MONO_PACK.bak"
           cp smapi-host/SharedLibs/native/arm64-v8a/libmonosgen-2.0.so "$MONO_PACK"
 
       - name: Restore compile-time Stardew assemblies (never committed)
-        if: ${{ secrets.STARDEW_ASSEMBLIES_ZIP_BASE64 != '' && secrets.KEYSTORE_BASE64 != '' }}
+        if: steps.config.outputs.can_build_release == 'true'
         env:
           STARDEW_ASSEMBLIES_ZIP_BASE64: ${{ secrets.STARDEW_ASSEMBLIES_ZIP_BASE64 }}
         run: |
@@ -70,15 +109,16 @@ jobs:
           rm -f /tmp/assemblies.zip
 
       - name: Build signed unified Junimo Box Release APK
-        if: ${{ secrets.STARDEW_ASSEMBLIES_ZIP_BASE64 != '' && secrets.KEYSTORE_BASE64 != '' }}
+        if: steps.config.outputs.can_build_release == 'true'
         env:
           JUNIMO_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          JUNIMO_KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'cinderbox' }}
+          JUNIMO_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           JUNIMO_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          export JUNIMO_KEY_ALIAS="${JUNIMO_KEY_ALIAS:-cinderbox}"
           dotnet build smapi-host/Launcher/Launcher.csproj -c Release -p:AndroidSdkDirectory="$ANDROID_HOME"
           mkdir -p release-dist
-          VERSION_TAG="${GITHUB_REF_NAME:-v2.1.0}"
+          VERSION_TAG="${GITHUB_REF_NAME:-v2.1.1}"
           APK_PATH="release-dist/JunimoBox-${VERSION_TAG}-arm64.apk"
           cp smapi-host/Launcher/bin/Release/net9.0-android/com.sdvsync.plus-Signed.apk "$APK_PATH"
           sha256sum "$APK_PATH" > "${APK_PATH}.sha256"
@@ -86,7 +126,7 @@ jobs:
           rm -f /tmp/junimo-release.jks
 
       - name: Generate APK size report
-        if: ${{ hashFiles('release-dist/*.apk') != '' }}
+        if: steps.config.outputs.can_build_release == 'true'
         run: |
           APK=$(ls release-dist/*.apk | head -n 1)
           echo "### APK Size Report" >> "$GITHUB_STEP_SUMMARY"
@@ -94,7 +134,7 @@ jobs:
           echo "- SHA-256: \`$(sha256sum "$APK" | cut -d' ' -f1)\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') && hashFiles('release-dist/*.apk') != ''
+        if: startsWith(github.ref, 'refs/tags/v') && steps.config.outputs.can_build_release == 'true'
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true

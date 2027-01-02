@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - 'upgrade/**'
+      - 'fix/**'
   pull_request:
     branches:
       - main
@@ -47,5 +48,17 @@ jobs:
       - name: Run C# Engine unit tests
         run: dotnet run --project smapi-host/Launcher.Tests/Launcher.Tests.csproj -c Release
 
-      - name: Check vulnerable NuGet packages
-        run: dotnet list smapi-host/Launcher.Tests/Launcher.Tests.csproj package --vulnerable || true
+      - name: Audit NuGet packages for known vulnerabilities (no silent ignore)
+        run: |
+          set -euo pipefail
+          AUDIT_OUT=$(dotnet list smapi-host/Launcher.Tests/Launcher.Tests.csproj package --vulnerable --include-transitive 2>&1) || {
+            echo "::error::NuGet vulnerability audit command failed to execute:"
+            echo "$AUDIT_OUT"
+            exit 1
+          }
+          echo "$AUDIT_OUT"
+          if echo "$AUDIT_OUT" | grep -Eqi "has the following vulnerable packages|Critical|High"; then
+            echo "::error::Known NuGet vulnerabilities detected. Resolve before release."
+            exit 1
+          fi
+          echo "NuGet vulnerability audit completed cleanly with zero known vulnerabilities."
