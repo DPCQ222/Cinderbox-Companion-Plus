@@ -141,6 +141,51 @@ class ModArchiveExtractorTest {
             assertThrows(SecurityException::class.java) {
                 ModArchiveExtractor.extract(zipFile, destDir, tightLimits)
             }
+            // Verify failed extraction left ZERO partial files in destDir
+            assertTrue(destDir.listFiles().orEmpty().isEmpty())
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `bounded quota stream accumulates real deltas across multiple files for RAR and ZIP`() {
+        val limits = ArchiveExtractLimits(maxTotalBytes = 1000L, maxEntryBytes = 700L, maxEntries = 10)
+        val quota = ExtractionQuota(limits)
+
+        // File 1: 600 bytes (under 700 entry limit and 1000 total limit)
+        quota.recordEntry("Mod/file1.bin")
+        BoundedQuotaOutputStream(java.io.ByteArrayOutputStream(), quota, "Mod/file1.bin").use { out ->
+            out.write(ByteArray(300))
+            out.write(ByteArray(300))
+        }
+        assertEquals(600L, quota.totalBytes)
+
+        // File 2: 500 bytes (under 700 entry limit, but 600 + 500 = 1100 > 1000 total limit!)
+        quota.recordEntry("Mod/file2.bin")
+        assertThrows(SecurityException::class.java) {
+            BoundedQuotaOutputStream(java.io.ByteArrayOutputStream(), quota, "Mod/file2.bin").use { out ->
+                out.write(ByteArray(250))
+                out.write(ByteArray(250))
+            }
+        }
+    }
+
+    @Test
+    fun `rejects excessive nesting depth and path length`() {
+        val tempRoot = Files.createTempDirectory("mod-depth-test-").toFile()
+        try {
+            val limits = ArchiveExtractLimits(maxPathLength = 40, maxNestingDepth = 3)
+            assertThrows(SecurityException::class.java) {
+                ModArchiveExtractor.resolveSafeTarget(tempRoot, "a/b/c/d/file.txt", limits)
+            }
+            assertThrows(SecurityException::class.java) {
+                ModArchiveExtractor.resolveSafeTarget(
+                    tempRoot,
+                    "a/" + "x".repeat(50) + ".txt",
+                    limits
+                )
+            }
         } finally {
             tempRoot.deleteRecursively()
         }

@@ -6,6 +6,7 @@ import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
+import java.util.UUID
 import java.util.zip.ZipInputStream
 import org.apache.commons.compress.PasswordRequiredException
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
@@ -21,8 +22,77 @@ internal enum class ModArchiveFormat {
 internal data class ArchiveExtractLimits(
     val maxTotalBytes: Long = 1024L * 1024L * 1024L, // 1 GiB
     val maxEntryBytes: Long = 256L * 1024L * 1024L, // 256 MiB
-    val maxEntries: Int = 10_000
+    val maxEntries: Int = 10_000,
+    val maxPathLength: Int = 260,
+    val maxNestingDepth: Int = 24
 )
+
+internal class ExtractionQuota(val limits: ArchiveExtractLimits) {
+    var entryCount: Int = 0
+        private set
+    var totalBytes: Long = 0L
+        private set
+
+    fun recordEntry(entryName: String) {
+        entryCount++
+        if (entryCount > limits.maxEntries) {
+            throw SecurityException(
+                "Archive exceeds maximum allowed entry count (${limits.maxEntries}) at $entryName"
+            )
+        }
+    }
+
+    fun recordBytes(entryTotalBytes: Long, deltaBytes: Long, entryName: String) {
+        if (deltaBytes < 0L) return
+        if (entryTotalBytes > limits.maxEntryBytes) {
+            throw SecurityException(
+                "Archive entry exceeds maximum size (${limits.maxEntryBytes} bytes): $entryName"
+            )
+        }
+        totalBytes += deltaBytes
+        if (totalBytes > limits.maxTotalBytes) {
+            throw SecurityException(
+                "Archive exceeds maximum total extracted size (${limits.maxTotalBytes} bytes)"
+            )
+        }
+    }
+
+    fun copyBounded(input: InputStream, output: OutputStream, entryName: String) {
+        val buffer = ByteArray(64 * 1024)
+        var entryBytes = 0L
+        while (true) {
+            val read = input.read(buffer)
+            if (read == -1) break
+            entryBytes += read
+            recordBytes(entryBytes, read.toLong(), entryName)
+            output.write(buffer, 0, read)
+        }
+    }
+}
+
+internal class BoundedQuotaOutputStream(
+    private val delegate: OutputStream,
+    private val quota: ExtractionQuota,
+    private val entryName: String
+) : OutputStream() {
+    private var entryBytes = 0L
+
+    override fun write(b: Int) {
+        entryBytes += 1L
+        quota.recordBytes(entryBytes, 1L, entryName)
+        delegate.write(b)
+    }
+
+    override fun write(b: ByteArray, off: Int, len: Int) {
+        if (len <= 0) return
+        entryBytes += len.toLong()
+        quota.recordBytes(entryBytes, len.toLong(), entryName)
+        delegate.write(b, off, len)
+    }
+
+    override fun flush() = delegate.flush()
+    override fun close() = delegate.close()
+}
 
 internal object ModArchiveExtractor {
     private val ZIP_MAGIC = byteArrayOf(0x50, 0x4B)
@@ -48,6 +118,10 @@ internal object ModArchiveExtractor {
         else -> ModArchiveFormat.UNKNOWN
     }
 
+    /**
+     * Extract archive atomically via an isolated staging subdirectory so any failure
+     * (zip bomb, path traversal, corruption, I/O error) cleans up cleanly and never pollutes destDir.
+     */
     fun extract(archiveFile: File, destDir: File, limits: ArchiveExtractLimits = ArchiveExtractLimits()) {
         require(archiveFile.isFile && archiveFile.length() > 0L) {
             "Archive file is missing or empty: ${archiveFile.name}"
@@ -59,53 +133,58 @@ internal object ModArchiveExtractor {
             "Extraction destination is not a directory: ${destDir.absolutePath}"
         }
 
-        when (detectFormat(archiveFile)) {
-            ModArchiveFormat.ZIP -> extractZip(archiveFile, destDir, limits)
-            ModArchiveFormat.SEVEN_Z -> extractSevenZ(archiveFile, destDir, limits)
-            ModArchiveFormat.RAR4 -> extractRar(archiveFile, destDir, limits)
+        val format = detectFormat(archiveFile)
+        when (format) {
             ModArchiveFormat.RAR5 -> throw IllegalArgumentException(
                 "RAR5 archives are not supported. Please re-compress as .zip or .7z."
             )
             ModArchiveFormat.UNKNOWN -> throw IllegalArgumentException(
-                "Unsupported or corrupted archive format: ${archiveFile.name}. Supported formats: .zip, .7z, .rar (RAR4)."
+                "Unsupported or corrupted archive format: ${archiveFile.name}. " +
+                    "Supported formats: .zip, .7z, .rar (RAR4)."
             )
+            else -> Unit
+        }
+
+        val stageDir = File(destDir, ".junimo_extract_${UUID.randomUUID().toString().take(8)}")
+        if (!stageDir.mkdirs()) {
+            throw IllegalStateException("Unable to create extraction staging directory")
+        }
+
+        var succeeded = false
+        try {
+            when (format) {
+                ModArchiveFormat.ZIP -> extractZip(archiveFile, stageDir, limits)
+                ModArchiveFormat.SEVEN_Z -> extractSevenZ(archiveFile, stageDir, limits)
+                ModArchiveFormat.RAR4 -> extractRar(archiveFile, stageDir, limits)
+                else -> Unit
+            }
+            promoteStageToDest(stageDir, destDir)
+            succeeded = true
+        } finally {
+            if (!succeeded || stageDir.exists()) {
+                stageDir.deleteRecursively()
+            }
         }
     }
 
-    private class ExtractionQuota(private val limits: ArchiveExtractLimits) {
-        var entryCount: Int = 0
-            private set
-        var totalBytes: Long = 0L
-            private set
-
-        fun recordEntry(entryName: String) {
-            entryCount++
-            if (entryCount > limits.maxEntries) {
-                throw SecurityException(
-                    "Archive exceeds maximum allowed entry count (${limits.maxEntries}) at $entryName"
-                )
-            }
-        }
-
-        fun copyBounded(input: InputStream, output: OutputStream, entryName: String) {
-            val buffer = ByteArray(64 * 1024)
-            var entryBytes = 0L
-            while (true) {
-                val read = input.read(buffer)
-                if (read == -1) break
-                entryBytes += read
-                totalBytes += read
-                if (entryBytes > limits.maxEntryBytes) {
-                    throw SecurityException(
-                        "Archive entry exceeds maximum size (${limits.maxEntryBytes} bytes): $entryName"
-                    )
+    private fun promoteStageToDest(stageDir: File, destDir: File) {
+        val children = stageDir.listFiles().orEmpty()
+        for (child in children) {
+            val target = File(destDir, child.name)
+            if (target.exists()) {
+                if (child.isDirectory && target.isDirectory) {
+                    promoteStageToDest(child, target)
+                    child.delete()
+                } else {
+                    target.deleteRecursively()
+                    if (!child.renameTo(target)) {
+                        child.copyRecursively(target, overwrite = true)
+                        child.deleteRecursively()
+                    }
                 }
-                if (totalBytes > limits.maxTotalBytes) {
-                    throw SecurityException(
-                        "Archive exceeds maximum total extracted size (${limits.maxTotalBytes} bytes)"
-                    )
-                }
-                output.write(buffer, 0, read)
+            } else if (!child.renameTo(target)) {
+                child.copyRecursively(target, overwrite = true)
+                child.deleteRecursively()
             }
         }
     }
@@ -117,7 +196,7 @@ internal object ModArchiveExtractor {
             while (entry != null) {
                 val entryName = entry.name.replace('\\', '/')
                 quota.recordEntry(entryName)
-                val target = resolveSafeTarget(destDir, entryName)
+                val target = resolveSafeTarget(destDir, entryName, limits)
                 if (entry.isDirectory) {
                     ensureSafeDirectory(destDir, target)
                 } else {
@@ -147,7 +226,7 @@ internal object ModArchiveExtractor {
                             "Symbolic links / reparse points are not allowed in archives: $entryName"
                         )
                     }
-                    val target = resolveSafeTarget(destDir, entryName)
+                    val target = resolveSafeTarget(destDir, entryName, limits)
                     if (entry.isDirectory) {
                         ensureSafeDirectory(destDir, target)
                     } else {
@@ -159,14 +238,8 @@ internal object ModArchiveExtractor {
                                 val read = sevenZ.read(buffer)
                                 if (read == -1) break
                                 entryBytes += read
-                                if (entryBytes > limits.maxEntryBytes) {
-                                    throw SecurityException(
-                                        "Archive entry exceeds maximum size (${limits.maxEntryBytes} bytes): $entryName"
-                                    )
-                                }
-                                // Account against total quota via bounded write
-                                val chunk = java.io.ByteArrayInputStream(buffer, 0, read)
-                                quota.copyBounded(chunk, out, entryName)
+                                quota.recordBytes(entryBytes, read.toLong(), entryName)
+                                out.write(buffer, 0, read)
                             }
                         }
                     }
@@ -194,26 +267,17 @@ internal object ModArchiveExtractor {
                     if (isUnixSymlink) {
                         throw SecurityException("Symbolic links are not allowed in RAR archives: $entryName")
                     }
-                    val target = resolveSafeTarget(destDir, entryName)
+                    val target = resolveSafeTarget(destDir, entryName, limits)
                     if (header.isDirectory) {
                         ensureSafeDirectory(destDir, target)
                     } else {
                         target.parentFile?.let { ensureSafeDirectory(destDir, it) }
                         rejectIfSymlink(target, entryName)
-                        val boundedOut = BoundedOutputStream(
+                        BoundedQuotaOutputStream(
                             delegate = target.outputStream().buffered(),
-                            limits = limits,
-                            entryName = entryName,
-                            onBytesWritten = { delta ->
-                                // Check cumulative limit through quota check
-                                if (quota.totalBytes + delta > limits.maxTotalBytes) {
-                                    throw SecurityException(
-                                        "Archive exceeds maximum total extracted size (${limits.maxTotalBytes} bytes)"
-                                    )
-                                }
-                            }
-                        )
-                        boundedOut.use { out ->
+                            quota = quota,
+                            entryName = entryName
+                        ).use { out ->
                             archive.extractFile(header, out)
                         }
                     }
@@ -228,44 +292,20 @@ internal object ModArchiveExtractor {
         }
     }
 
-    private class BoundedOutputStream(
-        private val delegate: OutputStream,
-        private val limits: ArchiveExtractLimits,
-        private val entryName: String,
-        private val onBytesWritten: (Long) -> Unit
-    ) : OutputStream() {
-        private var written = 0L
-
-        override fun write(b: Int) {
-            account(1)
-            delegate.write(b)
-        }
-
-        override fun write(b: ByteArray, off: Int, len: Int) {
-            account(len.toLong())
-            delegate.write(b, off, len)
-        }
-
-        private fun account(delta: Long) {
-            written += delta
-            if (written > limits.maxEntryBytes) {
-                throw SecurityException(
-                    "Archive entry exceeds maximum size (${limits.maxEntryBytes} bytes): $entryName"
-                )
-            }
-            onBytesWritten(written)
-        }
-
-        override fun flush() = delegate.flush()
-        override fun close() = delegate.close()
-    }
-
-    private fun resolveSafeTarget(destDir: File, entryName: String): File {
-        val normalized = entryName.replace('\\', '/')
+    internal fun resolveSafeTarget(destDir: File, entryName: String, limits: ArchiveExtractLimits): File {
+        val normalized = entryName.replace('\\', '/').trimEnd('/')
         if (normalized.isBlank() || normalized.startsWith("/") || normalized.contains('\u0000')) {
             throw SecurityException("Invalid archive entry path: $entryName")
         }
+        if (normalized.length > limits.maxPathLength) {
+            throw SecurityException("Archive entry path exceeds max length (${limits.maxPathLength}): $entryName")
+        }
         val segments = normalized.split('/')
+        if (segments.size > limits.maxNestingDepth) {
+            throw SecurityException(
+                "Archive entry nesting depth exceeds max (${limits.maxNestingDepth}): $entryName"
+            )
+        }
         if (segments.any { it == ".." }) {
             throw SecurityException("Path traversal detected in archive entry: $entryName")
         }
