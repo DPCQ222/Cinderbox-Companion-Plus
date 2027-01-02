@@ -1,7 +1,9 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using System.Threading;
 using Launcher.Engine;
 
 namespace Launcher.Tests;
@@ -30,6 +32,27 @@ internal static class Assert
 
 internal static class EngineTests
 {
+    private static byte[] MakeFakePe(int size = 2048)
+    {
+        var data = new byte[size];
+        data[0] = 0x4D; // 'M'
+        data[1] = 0x5A; // 'Z'
+        return data;
+    }
+
+    private static byte[] MakeFakeElf(ushort eMachine, int size = 120_000)
+    {
+        var data = new byte[size];
+        data[0] = 0x7F;
+        data[1] = (byte)'E';
+        data[2] = (byte)'L';
+        data[3] = (byte)'F';
+        data[4] = 2; // ELF64
+        data[18] = (byte)(eMachine & 0xFF);
+        data[19] = (byte)((eMachine >> 8) & 0xFF);
+        return data;
+    }
+
     [TestCase]
     public static void EngineVersion_ParsesAndComparesSemVerAndFourPartVersions()
     {
@@ -72,7 +95,7 @@ internal static class EngineTests
     }
 
     [TestCase]
-    public static void RuntimeValidator_DetectsMissingAndCorruptedCoreFiles()
+    public static void RuntimeValidator_ValidatesPeHeadersArm64ElfAndSha256()
     {
         var validator = new RuntimeValidator();
         string tempDir = Path.Combine(Path.GetTempPath(), "junimo-rt-test-" + Guid.NewGuid().ToString("N"));
@@ -81,28 +104,43 @@ internal static class EngineTests
         {
             var missingRes = validator.ValidateSmapiDirectory(tempDir);
             Assert.False(missingRes.IsValid);
-            Assert.Equal(3, missingRes.MissingFiles.Count);
+            Assert.Equal(RuntimeCheckCategory.FileMissing, missingRes.Category);
 
-            // Write 2 valid files and 1 truncated file
-            File.WriteAllBytes(Path.Combine(tempDir, "StardewModdingAPI.dll"), new byte[4096]);
-            File.WriteAllBytes(Path.Combine(tempDir, "StardewModdingAPI.Toolkit.dll"), new byte[4096]);
-            File.WriteAllBytes(Path.Combine(tempDir, "StardewModdingAPI.Toolkit.CoreInterfaces.dll"), new byte[64]);
-
-            var corruptRes = validator.ValidateSmapiDirectory(tempDir);
-            Assert.False(corruptRes.IsValid);
-            Assert.Equal(0, corruptRes.MissingFiles.Count);
-            Assert.Equal(1, corruptRes.CorruptedFiles.Count);
-
+            // Non-PE garbage file should fail even if >= 1024 bytes
+            File.WriteAllBytes(Path.Combine(tempDir, "StardewModdingAPI.dll"), MakeFakePe());
+            File.WriteAllBytes(Path.Combine(tempDir, "StardewModdingAPI.Toolkit.dll"), MakeFakePe());
             File.WriteAllBytes(Path.Combine(tempDir, "StardewModdingAPI.Toolkit.CoreInterfaces.dll"), new byte[2048]);
+            var badHeader = validator.ValidateSmapiDirectory(tempDir);
+            Assert.False(badHeader.IsValid);
+            Assert.Equal(RuntimeCheckCategory.FileCorrupted, badHeader.Category);
+
+            // Valid PE headers pass and return SHA-256 map
+            File.WriteAllBytes(Path.Combine(tempDir, "StardewModdingAPI.Toolkit.CoreInterfaces.dll"), MakeFakePe());
             var okRes = validator.ValidateSmapiDirectory(tempDir);
             Assert.True(okRes.IsValid);
+            Assert.Equal(RuntimeCheckCategory.Ok, okRes.Category);
 
-            // Native lib validation
-            var missingNative = validator.ValidateNativeLibrary(tempDir);
-            Assert.False(missingNative.IsValid);
-            File.WriteAllBytes(Path.Combine(tempDir, "libmonosgen-2.0.so"), new byte[200_000]);
-            var okNative = validator.ValidateNativeLibrary(tempDir);
+            // Wrong expected SHA-256 fails with ChecksumMismatch
+            var badSha = validator.ValidateSmapiDirectory(
+                tempDir,
+                new Dictionary<string, string> { ["StardewModdingAPI.dll"] = "DEADBEEF" }
+            );
+            Assert.False(badSha.IsValid);
+            Assert.Equal(RuntimeCheckCategory.ChecksumMismatch, badSha.Category);
+
+            // x86_64 ELF (e_machine=62) must fail ArchitectureMismatch
+            string soPath = Path.Combine(tempDir, "libmonosgen-2.0.so");
+            File.WriteAllBytes(soPath, MakeFakeElf(eMachine: 62));
+            var wrongArch = validator.ValidateNativeLibrary(tempDir);
+            Assert.False(wrongArch.IsValid);
+            Assert.Equal(RuntimeCheckCategory.ArchitectureMismatch, wrongArch.Category);
+
+            // ARM64 ELF (e_machine=183) passes with matching SHA-256
+            File.WriteAllBytes(soPath, MakeFakeElf(eMachine: 183));
+            string actualSoSha = RuntimeValidator.ComputeSha256Hex(soPath);
+            var okNative = validator.ValidateNativeLibrary(tempDir, expectedSha256: actualSoSha);
             Assert.True(okNative.IsValid);
+            Assert.Equal(RuntimeCheckCategory.Ok, okNative.Category);
         }
         finally
         {
@@ -111,36 +149,78 @@ internal static class EngineTests
     }
 
     [TestCase]
-    public static void LifecycleStateMachine_BlocksDuplicateLaunchesAndDetectsTimeout()
+    public static void LifecycleStateMachine_EnforcesSessionIsolationAndLegalTransitions()
     {
         long fakeNow = 1_000L;
-        var fsm = new GameLifecycleStateMachine(clockMs: () => fakeNow, startupTimeoutMs: 10_000L);
+        var fsm = new GameLifecycleStateMachine(clockMs: () => fakeNow, startupTimeoutMs: 10_000L, recoveryTimeoutMs: 5_000L);
 
+        // Illegal transition from Stopped -> Running must be rejected
+        var illegal = fsm.ApplySessionEvent("any", GameProcessState.Running, pid: 100);
+        Assert.False(illegal.Accepted);
         Assert.Equal(GameProcessState.Stopped, fsm.Snapshot.State);
-        Assert.True(fsm.TryBeginLaunch(out _));
+
+        // Launch Session 1
+        Assert.True(fsm.TryBeginLaunch(out string? session1, out _));
+        Assert.True(!string.IsNullOrEmpty(session1));
         Assert.Equal(GameProcessState.Preparing, fsm.Snapshot.State);
 
-        // Duplicate launch while preparing must be rejected
-        Assert.False(fsm.TryBeginLaunch(out var reason));
-        Assert.True(!string.IsNullOrEmpty(reason));
+        // Duplicate launch blocked
+        Assert.False(fsm.TryBeginLaunch(out _, out _));
 
-        // Transition to Starting, then simulate timeout
-        fsm.MarkStarting(pid: 4242);
-        fakeNow += 11_000L;
-        Assert.True(fsm.EvaluateTimeout());
+        // Normal start -> running -> stopping -> stopped
+        Assert.True(fsm.ApplySessionEvent(session1, GameProcessState.Starting, pid: 1111).Accepted);
+        Assert.True(fsm.ApplySessionEvent(session1, GameProcessState.Running, pid: 1111).Accepted);
+        Assert.True(fsm.ApplySessionEvent(session1, GameProcessState.Stopping).Accepted);
+        // Duplicate stop ignored cleanly
+        Assert.False(fsm.ApplySessionEvent(session1, GameProcessState.Stopping).Accepted);
+        Assert.True(fsm.ApplySessionEvent(session1, GameProcessState.Stopped).Accepted);
+
+        // Launch Session 2
+        Assert.True(fsm.TryBeginLaunch(out string? session2, out _));
+        Assert.True(session1 != session2);
+        Assert.True(fsm.ApplySessionEvent(session2, GameProcessState.Starting, pid: 2222).Accepted);
+        Assert.True(fsm.ApplySessionEvent(session2, GameProcessState.Running, pid: 2222).Accepted);
+
+        // Stale delayed Stopped/Crashed event from Session 1 MUST NOT overwrite Session 2!
+        var staleStop = fsm.ApplySessionEvent(session1, GameProcessState.Stopped);
+        Assert.False(staleStop.Accepted);
+        Assert.Equal(GameProcessState.Running, fsm.Snapshot.State);
+        Assert.Equal(2222, fsm.Snapshot.GamePid);
+
+        // Unexpected process death detected by health probe
+        Assert.True(fsm.CheckProcessHealth(pid => pid != 2222));
         Assert.Equal(GameProcessState.Crashed, fsm.Snapshot.State);
 
-        // After Crashed, user can cleanly launch again
-        Assert.True(fsm.TryBeginLaunch(out _));
-        fsm.MarkRunning(pid: 5151);
-        Assert.Equal(GameProcessState.Running, fsm.Snapshot.State);
-        Assert.Equal(5151, fsm.Snapshot.GamePid);
+        // Recovery flow + recovery timeout
+        Assert.True(fsm.ApplySessionEvent(session2, GameProcessState.Recovering).Accepted);
+        fakeNow += 6_000L;
+        Assert.True(fsm.EvaluateTimeout());
+        Assert.Equal(GameProcessState.Crashed, fsm.Snapshot.State);
+    }
 
-        // Stopping blocks launch until Stopped
-        fsm.MarkStopping();
-        Assert.False(fsm.TryBeginLaunch(out _));
-        fsm.MarkStopped();
-        Assert.True(fsm.TryBeginLaunch(out _));
+    [TestCase]
+    public static void LifecycleMonitor_AutomaticallyDetectsTimeoutAndProcessDeath()
+    {
+        long fakeNow = 1_000L;
+        var fsm = new GameLifecycleStateMachine(clockMs: () => fakeNow, startupTimeoutMs: 500L);
+        Assert.True(fsm.TryBeginLaunch(out string? s1, out _));
+        Assert.True(fsm.ApplySessionEvent(s1, GameProcessState.Starting, pid: 9999).Accepted);
+
+        bool pidAlive = true;
+        using var monitor = new GameLifecycleMonitor(fsm, isPidAlive: _ => pidAlive, pollIntervalMs: 40);
+
+        // Advance virtual clock past startup timeout; monitor should auto-transition without manual EvaluateTimeout()
+        fakeNow += 1_000L;
+        Thread.Sleep(150);
+        Assert.Equal(GameProcessState.Crashed, fsm.Snapshot.State);
+
+        // Start a new session, move to Running, then simulate unexpected PID exit
+        Assert.True(fsm.TryBeginLaunch(out string? s2, out _));
+        Assert.True(fsm.ApplySessionEvent(s2, GameProcessState.Starting, pid: 8888).Accepted);
+        Assert.True(fsm.ApplySessionEvent(s2, GameProcessState.Running, pid: 8888).Accepted);
+        pidAlive = false;
+        Thread.Sleep(150);
+        Assert.Equal(GameProcessState.Crashed, fsm.Snapshot.State);
     }
 }
 
