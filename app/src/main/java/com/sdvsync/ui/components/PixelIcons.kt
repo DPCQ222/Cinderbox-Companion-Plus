@@ -563,6 +563,7 @@ fun PixelIconButton(
                 indication = null,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    com.sdvsync.ui.audio.StardewSoundManager.play(com.sdvsync.ui.audio.StardewSfx.CLICK)
                     onClick()
                 }
             ),

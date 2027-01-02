@@ -48,7 +48,9 @@ import com.sdvsync.ui.components.CinderboxMigrationDialog
 import com.sdvsync.ui.components.StardewBottomBar
 import com.sdvsync.ui.screens.BackupListScreen
 import com.sdvsync.ui.screens.DashboardScreen
+import com.sdvsync.ui.screens.FarmSandboxScreen
 import com.sdvsync.ui.screens.GameDownloadScreen
+import com.sdvsync.ui.screens.HandbookScreen
 import com.sdvsync.ui.screens.InstalledModDetailScreen
 import com.sdvsync.ui.screens.LoginScreen
 import com.sdvsync.ui.screens.ModBrowseScreen
@@ -56,6 +58,7 @@ import com.sdvsync.ui.screens.ModDetailScreen
 import com.sdvsync.ui.screens.ModManagerScreen
 import com.sdvsync.ui.screens.SaveViewerScreen
 import com.sdvsync.ui.screens.SettingsScreen
+import com.sdvsync.ui.screens.SmapiEngineScreen
 import com.sdvsync.ui.screens.SmapiLogScreen
 import com.sdvsync.ui.screens.SyncDetailScreen
 import com.sdvsync.ui.screens.SyncLogScreen
@@ -112,16 +115,24 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        com.sdvsync.saves.assets.OfficialGameAssets.init(applicationContext)
         com.sdvsync.ui.theme.AppThemeManager.init(this)
+        com.sdvsync.ui.audio.StardewSoundManager.init(this)
+        com.sdvsync.ui.components.SeasonalParticlesManager.init(this)
         handleIncomingIntent(intent)
         setContent {
             val themeMode by com.sdvsync.ui.theme.AppThemeManager.themeMode.collectAsState()
             val season by com.sdvsync.ui.theme.SeasonThemeHolder.season.collectAsState()
             SdvSyncTheme(themeMode = themeMode, season = season) {
+                var showLaunchSplash by remember { mutableStateOf(true) }
                 androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
                     com.sdvsync.ui.components.StardewValleyBackdrop()
                     val navController = rememberNavController()
                     SdvSyncNavGraph(navController)
+                    com.sdvsync.ui.components.JunimoPixelSplashOverlay(
+                        visible = showLaunchSplash,
+                        onFinished = { showLaunchSplash = false }
+                    )
                 }
             }
         }
@@ -232,7 +243,7 @@ internal fun encodeRouteArg(value: String): String =
     URLEncoder.encode(value, StandardCharsets.UTF_8.name()).replace("+", "%20")
 
 // Routes that should show the bottom bar
-private val BOTTOM_BAR_ROUTES = setOf("saves", "mods", "game_download", "settings")
+private val BOTTOM_BAR_ROUTES = setOf("saves", "handbook", "mods", "settings")
 
 @Composable
 fun SdvSyncNavGraph(navController: NavHostController) {
@@ -249,8 +260,8 @@ fun SdvSyncNavGraph(navController: NavHostController) {
         derivedStateOf {
             when (currentRoute) {
                 "saves" -> BottomTab.SAVES
+                "handbook" -> BottomTab.HANDBOOK
                 "mods" -> BottomTab.MODS
-                "game_download" -> BottomTab.DOWNLOAD
                 "settings" -> BottomTab.SETTINGS
                 else -> BottomTab.SAVES
             }
@@ -259,7 +270,8 @@ fun SdvSyncNavGraph(navController: NavHostController) {
 
     var showStartupStoragePrompt by remember {
         mutableStateOf(
-            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R &&
+            !com.sdvsync.runtime.JunimoHostBridge.isEmbeddedSmapiHost &&
+                android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R &&
                 !com.sdvsync.fileaccess.AllFilesAccess.isPermissionGranted()
         )
     }
@@ -277,9 +289,29 @@ fun SdvSyncNavGraph(navController: NavHostController) {
         )
     }
 
+    val sessionStore: com.sdvsync.steam.SteamSessionStore = koinInject()
+    val steamAuthenticator: com.sdvsync.steam.SteamAuthenticator = koinInject()
+    val localOnlyMode by com.sdvsync.ui.AppModePreferences.localOnlyMode.collectAsState()
+    val initialStartRoute = remember {
+        if (com.sdvsync.ui.AppModePreferences.localOnlyMode.value || sessionStore.hasSession()) {
+            "main"
+        } else {
+            "login"
+        }
+    }
+
+    // Resume saved Steam session silently in background without blocking the Farm dashboard
+    LaunchedEffect(Unit) {
+        if (!localOnlyMode && sessionStore.hasSession()) {
+            kotlinx.coroutines.withContext(Dispatchers.IO) {
+                runCatching { steamAuthenticator.loginWithSavedSession() }
+            }
+        }
+    }
+
     NavHost(
         navController = navController,
-        startDestination = "login",
+        startDestination = initialStartRoute,
         enterTransition = {
             slideIntoContainer(
                 towards = AnimatedContentTransitionScope.SlideDirection.Left,
@@ -313,6 +345,11 @@ fun SdvSyncNavGraph(navController: NavHostController) {
         ) {
             LoginScreen(
                 onLoginSuccess = {
+                    navController.navigate("main") {
+                        popUpTo("login") { inclusive = true }
+                    }
+                },
+                onContinueLocal = {
                     navController.navigate("main") {
                         popUpTo("login") { inclusive = true }
                     }
@@ -354,6 +391,7 @@ fun SdvSyncNavGraph(navController: NavHostController) {
                 onBack = { navController.popBackStack() },
                 onBackupsClick = { navController.navigate("backups/${encodeRouteArg(saveFolderName)}") },
                 onViewSaveClick = { navController.navigate("save_viewer/${encodeRouteArg(saveFolderName)}") },
+                onOpenSandbox = { navController.navigate("farm_sandbox/${encodeRouteArg(saveFolderName)}") },
                 onNavigateToSettings = {
                     navController.previousBackStackEntry
                         ?.savedStateHandle?.set("switchToTab", "settings")
@@ -405,6 +443,32 @@ fun SdvSyncNavGraph(navController: NavHostController) {
                 onOpenNexusMod = { modId ->
                     navController.navigate("mod_detail/${encodeRouteArg(modId)}/nexus")
                 }
+            )
+        }
+
+        composable("smapi_engine") {
+            SmapiEngineScreen(
+                onBack = { navController.popBackStack() },
+                onOpenSmapiLog = { navController.navigate("smapi_log") }
+            )
+        }
+
+        composable("game_download") {
+            GameDownloadScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = "farm_sandbox/{saveFolderName}",
+            arguments = listOf(
+                navArgument("saveFolderName") { type = NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val saveFolderName = backStackEntry.arguments?.getString("saveFolderName") ?: return@composable
+            FarmSandboxScreen(
+                saveFolderName = saveFolderName,
+                onBack = { navController.popBackStack() }
             )
         }
 
@@ -533,15 +597,20 @@ fun MainScreen(parentNavController: NavHostController, showBottomBar: Boolean, s
         derivedStateOf {
             when (mainCurrentRoute) {
                 "saves" -> BottomTab.SAVES
+                "handbook" -> BottomTab.HANDBOOK
                 "mods" -> BottomTab.MODS
-                "game_download" -> BottomTab.DOWNLOAD
                 "settings" -> BottomTab.SETTINGS
                 else -> BottomTab.SAVES
             }
         }
     }
 
+    LaunchedEffect(mainSelectedTab) {
+        com.sdvsync.ui.components.ActiveTabBackdropHolder.setTab(mainSelectedTab)
+    }
+
     val dashboardViewModel: com.sdvsync.ui.viewmodels.DashboardViewModel = org.koin.androidx.compose.koinViewModel()
+    val handbookViewModel: com.sdvsync.ui.viewmodels.HandbookViewModel = org.koin.androidx.compose.koinViewModel()
     val modManagerViewModel: com.sdvsync.ui.viewmodels.ModManagerViewModel = org.koin.androidx.compose.koinViewModel()
 
     Column(Modifier.fillMaxSize()) {
@@ -569,11 +638,25 @@ fun MainScreen(parentNavController: NavHostController, showBottomBar: Boolean, s
                     onSyncLogClick = {
                         parentNavController.navigate("sync_log")
                     },
+                    onOpenSandbox = { folderName ->
+                        parentNavController.navigate("farm_sandbox/${encodeRouteArg(folderName)}")
+                    },
+                    onOpenSmapiEngine = {
+                        parentNavController.navigate("smapi_engine")
+                    },
+                    onOpenSmapiLog = {
+                        parentNavController.navigate("smapi_log")
+                    },
                     viewModel = dashboardViewModel
                 )
             }
 
-            // Mods tab
+            // Handbook tab (Collections + Farm Ledger)
+            composable("handbook") {
+                HandbookScreen(viewModel = handbookViewModel)
+            }
+
+            // Toolbox tab (Mods + SMAPI Engine Center)
             composable("mods") {
                 ModManagerScreen(
                     onBrowseClick = {
@@ -585,22 +668,17 @@ fun MainScreen(parentNavController: NavHostController, showBottomBar: Boolean, s
                     onOpenNexusMod = { modId ->
                         parentNavController.navigate("mod_detail/${encodeRouteArg(modId)}/nexus")
                     },
+                    onGameDownloadClick = {
+                        parentNavController.navigate("game_download")
+                    },
+                    onSmapiLogClick = {
+                        parentNavController.navigate("smapi_log")
+                    },
+                    onOpenSmapiEngine = {
+                        parentNavController.navigate("smapi_engine")
+                    },
+                    hasDownloadUpdates = hasDownloadUpdates,
                     viewModel = modManagerViewModel
-                )
-            }
-
-            // Download tab
-            composable("game_download") {
-                GameDownloadScreen(
-                    onBack = {
-                        mainNavController.navigate("saves") {
-                            popUpTo(mainNavController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    }
                 )
             }
 
@@ -631,7 +709,7 @@ fun MainScreen(parentNavController: NavHostController, showBottomBar: Boolean, s
         if (isMainShowBottomBar) {
             StardewBottomBar(
                 selectedTab = mainSelectedTab,
-                badgedTabs = if (hasDownloadUpdates) setOf(BottomTab.DOWNLOAD) else emptySet(),
+                badgedTabs = if (hasDownloadUpdates) setOf(BottomTab.MODS) else emptySet(),
                 onTabSelected = { tab ->
                     mainNavController.navigate(tab.route) {
                         popUpTo(mainNavController.graph.findStartDestination().id) {

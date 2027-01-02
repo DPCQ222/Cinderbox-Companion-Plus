@@ -5,6 +5,8 @@ import android.os.Build
 import android.os.Environment
 import androidx.core.content.edit
 import com.sdvsync.logging.AppLogger
+import com.sdvsync.runtime.JunimoHostBridge
+import com.sdvsync.ui.AppModePreferences
 
 class FileAccessDetector(private val context: Context) {
 
@@ -23,6 +25,10 @@ class FileAccessDetector(private val context: Context) {
      * Priority: Root > Shizuku > All Files > SAF > Manual
      */
     fun detectBestStrategy(): FileAccessStrategy {
+        if (JunimoHostBridge.isEmbeddedSmapiHost && !AppModePreferences.useExternalStorageInEmbedded.value) {
+            AppLogger.d(TAG, "detectBestStrategy: selected Embedded SMAPI Storage")
+            return EmbeddedAppStorageAccess()
+        }
         if (RootFileAccess.isAvailable()) {
             AppLogger.d(TAG, "detectBestStrategy: selected Root")
             return RootFileAccess()
@@ -61,6 +67,7 @@ class FileAccessDetector(private val context: Context) {
      * Get a specific strategy by name.
      */
     fun getStrategy(name: String): FileAccessStrategy = when (name.lowercase()) {
+        "embedded smapi storage" -> EmbeddedAppStorageAccess()
         "root" -> RootFileAccess()
         "shizuku" -> ShizukuFileAccess()
         "all files" -> AllFilesAccess()
@@ -74,6 +81,7 @@ class FileAccessDetector(private val context: Context) {
      */
     fun availableMethods(): List<String> {
         val methods = mutableListOf<String>()
+        if (JunimoHostBridge.isEmbeddedSmapiHost) methods.add("Embedded SMAPI Storage")
         if (RootFileAccess.isAvailable()) methods.add("Root")
         if (ShizukuFileAccess.isAvailable()) methods.add("Shizuku")
         if (isAllFilesUsable()) methods.add("All Files")
@@ -144,6 +152,9 @@ class FileAccessDetector(private val context: Context) {
      * and requires this permission on Android 11+.
      */
     fun needsStoragePermission(cinderboxMode: Boolean = isCinderboxMode()): Boolean {
+        if (JunimoHostBridge.isEmbeddedSmapiHost && !AppModePreferences.useExternalStorageInEmbedded.value) {
+            return false
+        }
         if (Build.VERSION.SDK_INT < 30) return false
         if (!cinderboxMode) return false
         if (Environment.isExternalStorageManager()) return false

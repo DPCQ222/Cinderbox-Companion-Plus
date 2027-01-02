@@ -1,5 +1,6 @@
 package com.sdvsync.saves.assets
 
+import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -8,6 +9,7 @@ import com.sdvsync.logging.AppLogger
 import com.sdvsync.saves.FarmerAppearance
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.ZipFile
 
 /**
  * Runtime loader and in-memory cache for official Stardew Valley `.xnb` textures
@@ -27,14 +29,29 @@ object OfficialGameAssets {
     private val portraitBitmapCache = ConcurrentHashMap<String, ImageBitmap>()
     private val junimoBitmapCache = ConcurrentHashMap<Long, ImageBitmap>()
 
+    private const val OFFICIAL_SDV_PACKAGE = "com.chucklefish.stardewvalley"
+
+    @Volatile
+    private var appContext: Context? = null
+
     @Volatile
     private var cachedContentDir: File? = null
+
+    @Volatile
+    private var cachedContentApkPath: String? = null
+
+    @Volatile
+    private var probedContentApk: Boolean = false
 
     @Volatile
     private var cachedGoldCoin: ImageBitmap? = null
 
     @Volatile
     private var cachedClock: ImageBitmap? = null
+
+    fun init(context: Context) {
+        appContext = context.applicationContext
+    }
 
     fun resolveContentDir(): File? {
         cachedContentDir?.takeIf { it.isDirectory }?.let { return it }
@@ -51,8 +68,56 @@ object OfficialGameAssets {
         return found
     }
 
+    /**
+     * Locate the installed official Android Stardew Valley APK (including Play Store
+     * `split_content.apk`) that contains `assets/Content/` for read-only `.xnb` sprite loading.
+     */
+    private fun resolveContentApkPath(): String? {
+        cachedContentApkPath?.let { path ->
+            if (File(path).isFile) return path
+        }
+        if (probedContentApk) return null
+        val ctx = appContext ?: return null
+        probedContentApk = true
+        return try {
+            val appInfo = ctx.packageManager.getApplicationInfo(OFFICIAL_SDV_PACKAGE, 0)
+            val candidates = buildList {
+                appInfo.splitSourceDirs?.let { splits ->
+                    // Prefer split_content.apk first so we find assets/Content immediately
+                    addAll(splits.sortedByDescending { it.contains("content", ignoreCase = true) })
+                }
+                if (!appInfo.sourceDir.isNullOrBlank()) {
+                    add(appInfo.sourceDir)
+                }
+            }
+            for (apkPath in candidates) {
+                val apkFile = File(apkPath)
+                if (!apkFile.isFile || !apkFile.canRead()) continue
+                val hasContent = try {
+                    ZipFile(apkFile).use { zip ->
+                        zip.getEntry("assets/Content/Characters/Junimo.xnb") != null ||
+                            zip.getEntry("assets/Content/Maps/springobjects.xnb") != null
+                    }
+                } catch (_: Exception) {
+                    false
+                }
+                if (hasContent) {
+                    cachedContentApkPath = apkPath
+                    AppLogger.i("OfficialGameAssets", "Resolved official Stardew APK assets: $apkPath")
+                    return apkPath
+                }
+            }
+            null
+        } catch (e: Exception) {
+            AppLogger.d("OfficialGameAssets", "Official Stardew Valley APK not found: ${e.message}")
+            null
+        }
+    }
+
     fun clearCache() {
         cachedContentDir = null
+        cachedContentApkPath = null
+        probedContentApk = false
         rawTextureCache.clear()
         missingPaths.clear()
         farmerBitmapCache.clear()
@@ -68,15 +133,63 @@ object OfficialGameAssets {
     private fun loadRawTexture(relativePath: String): XnbTexture? {
         rawTextureCache[relativePath]?.let { return it }
         if (relativePath in missingPaths) return null
-        val contentDir = resolveContentDir() ?: return null
-        val file = File(contentDir, relativePath)
-        val decoded = XnbTextureReader.readTexture(file)
+
+        val normalized = relativePath.replace('\\', '/').trimStart('/')
+        var decoded: XnbTexture? = resolveContentDir()?.let { contentDir ->
+            XnbTextureReader.readTexture(File(contentDir, normalized))
+        }
+
+        if (decoded == null) {
+            val apkPath = resolveContentApkPath()
+            if (apkPath != null) {
+                decoded = try {
+                    ZipFile(apkPath).use { zip ->
+                        val entry = zip.getEntry("assets/Content/$normalized")
+                        if (entry != null) {
+                            zip.getInputStream(entry).use { input ->
+                                XnbTextureReader.readTexture(input.readBytes())
+                            }
+                        } else {
+                            null
+                        }
+                    }
+                } catch (e: Exception) {
+                    AppLogger.w("OfficialGameAssets", "Failed to read $normalized from APK", e)
+                    null
+                }
+            }
+        }
+
         if (decoded != null) {
             rawTextureCache[relativePath] = decoded
         } else {
             missingPaths.add(relativePath)
         }
         return decoded
+    }
+
+    fun getCachedFarmerSprite(appearance: FarmerAppearance): ImageBitmap? = farmerBitmapCache[appearance]
+
+    fun getCachedGoldCoin(): ImageBitmap? = cachedGoldCoin
+
+    fun getCachedClock(): ImageBitmap? = cachedClock
+
+    fun getCachedItemSprite(rawItemId: String): ImageBitmap? {
+        val clean = rawItemId.trim().removePrefix("(O)").trim()
+        return if (clean.isEmpty()) null else itemBitmapCache[clean]
+    }
+
+    fun getCachedCraftableSprite(tileIndex: Int): ImageBitmap? =
+        if (tileIndex < 0) null else craftableBitmapCache[tileIndex]
+
+    fun getCachedAnimalSprite(rawAnimalType: String): ImageBitmap? {
+        val clean = rawAnimalType.trim()
+        return if (clean.isEmpty()) null else animalBitmapCache[clean]
+    }
+
+    fun getCachedNpcPortrait(npcName: String): ImageBitmap? {
+        val clean = npcName.trim()
+        return if (clean.isEmpty()) null else portraitBitmapCache[clean]
     }
 
     /**

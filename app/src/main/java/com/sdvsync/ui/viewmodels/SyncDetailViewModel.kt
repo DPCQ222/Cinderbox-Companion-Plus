@@ -13,6 +13,9 @@ import com.sdvsync.mods.ModFileManager
 import com.sdvsync.mods.models.AssociatedMod
 import com.sdvsync.mods.models.SaveModAssociation
 import com.sdvsync.saves.SaveBundleManager
+import com.sdvsync.saves.SaveDiffAnalyzer
+import com.sdvsync.saves.SaveDiffCache
+import com.sdvsync.saves.SaveDiffReport
 import com.sdvsync.saves.SaveFileManager
 import com.sdvsync.saves.SaveValidator
 import com.sdvsync.saves.ValidationResult
@@ -47,7 +50,8 @@ data class SyncDetailState(
     val lastOperation: SyncOperation? = null,
     val lastSaveFolderName: String? = null,
     val showStoragePermissionPrompt: Boolean = false,
-    val modAlignMessage: String? = null
+    val modAlignMessage: String? = null,
+    val diffReport: SaveDiffReport? = null
 )
 
 class SyncDetailViewModel(
@@ -238,6 +242,18 @@ class SyncDetailViewModel(
                     )
                 }
             }
+        }
+    }
+
+    fun loadDiffReport(saveFolderName: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val cached = SaveDiffCache.get(saveFolderName)
+            val cloudMeta = cached?.first
+            val localMeta = cached?.second ?: runCatching {
+                saveFileManager.listLocalSaves().find { it.folderName == saveFolderName }?.metadata
+            }.getOrNull()
+            val report = SaveDiffAnalyzer.analyze(cloudMeta, localMeta)
+            _state.update { it.copy(diffReport = report) }
         }
     }
 

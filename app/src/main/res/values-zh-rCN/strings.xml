@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Cinderbox 伴侣+</string>
+    <string name="app_name">祝尼魔工坊</string>
 
     <!-- Common actions -->
     <string name="action_back">返回</string>
@@ -11,9 +11,9 @@
     <string name="action_push">推送</string>
 
     <!-- Login -->
-    <string name="login_brand_tagline">星露谷物语存档同步</string>
-    <string name="steam_device_name">Cinderbox Companion (Android)</string>
-    <string name="login_title">Cinderbox 伴侣 \u2014 Steam 登录</string>
+    <string name="login_brand_tagline">星露谷物语存档同步与 SMAPI 启动器</string>
+    <string name="steam_device_name">Junimo Box (Android)</string>
+    <string name="login_title">祝尼魔工坊 \u2014 Steam 登录</string>
     <string name="login_username_hint">Steam 用户名</string>
     <string name="login_password_hint">密码</string>
     <string name="login_button">登录</string>
@@ -389,10 +389,11 @@
     <string name="cinderbox_error_unknown">未知复制错误</string>
 
     <!-- Bottom navigation tabs -->
-    <string name="tab_saves">存档</string>
-    <string name="tab_mods">模组</string>
+    <string name="tab_saves">农场</string>
+    <string name="tab_handbook">手册</string>
+    <string name="tab_mods">工具箱</string>
     <string name="tab_download">下载</string>
-    <string name="tab_settings">设置</string>
+    <string name="tab_settings">菜单</string>
 
     <!-- Mod Manager -->
     <string name="mods_title">模组管理</string>

@@ -156,6 +156,35 @@ object StardewPixelSprites {
         intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
     )
 
+    // 16x16 Leather Handbook / Collections icon (1=outline, 2=leather red-brown, 3=leather highlight, 4=parchment pages, 5=gold clasp)
+    val HandbookPalette = listOf(
+        Color.Transparent,
+        Color(0xFF3D1A08),
+        Color(0xFF9C3D28),
+        Color(0xFFC96042),
+        Color(0xFFFFF0C4),
+        Color(0xFFFFD84A)
+    )
+
+    val HandbookSprite = arrayOf(
+        intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+        intArrayOf(0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0),
+        intArrayOf(0, 0, 1, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2, 1, 0, 0),
+        intArrayOf(0, 0, 1, 3, 2, 2, 5, 5, 5, 5, 2, 2, 2, 1, 0, 0),
+        intArrayOf(0, 0, 1, 3, 2, 2, 5, 4, 4, 5, 2, 2, 2, 1, 0, 0),
+        intArrayOf(0, 0, 1, 3, 2, 2, 5, 5, 5, 5, 2, 2, 2, 1, 0, 0),
+        intArrayOf(0, 0, 1, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 0, 0),
+        intArrayOf(0, 0, 1, 3, 2, 2, 2, 2, 2, 2, 2, 2, 5, 1, 0, 0),
+        intArrayOf(0, 0, 1, 3, 2, 2, 2, 2, 2, 2, 2, 2, 5, 1, 0, 0),
+        intArrayOf(0, 0, 1, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 0, 0),
+        intArrayOf(0, 0, 1, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 0, 0),
+        intArrayOf(0, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 0, 0),
+        intArrayOf(0, 0, 1, 1, 4, 4, 4, 4, 4, 4, 4, 4, 4, 1, 0, 0),
+        intArrayOf(0, 0, 0, 1, 4, 4, 4, 4, 4, 4, 4, 4, 1, 0, 0, 0),
+        intArrayOf(0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0),
+        intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+    )
+
     // 16x16 Copper Gear / Settings icon (1=outline, 2=copper, 3=copper highlight, 4=copper shade)
     val CopperGearPalette = listOf(
         Color.Transparent,

@@ -74,12 +74,15 @@ class SaveBundleManager(
             }
         )
 
+        // Compute SHA-256 checksums for all save files
+        val checksums = saveFiles.mapValues { (_, data) -> SaveIntegrityUtil.sha256Hex(data) }
+
         // Create ZIP
         val exportFile = File(context.cacheDir, "$saveFolderName.sdvsync")
         ZipOutputStream(exportFile.outputStream().buffered()).use { zip ->
-            // Write manifest
+            // Write manifest with SHA-256 checksums
             zip.putNextEntry(ZipEntry(MANIFEST_FILENAME))
-            zip.write(serializeManifest(manifest).toByteArray())
+            zip.write(serializeManifest(manifest, checksums).toByteArray())
             zip.closeEntry()
 
             // Write save files
@@ -120,6 +123,7 @@ class SaveBundleManager(
         try {
             val saveFiles = mutableMapOf<String, ByteArray>()
             var manifest: BundleManifest? = null
+            var expectedChecksums: Map<String, String> = emptyMap()
 
             ZipInputStream(inputStream.buffered()).use { zip ->
                 var entry = zip.nextEntry
@@ -128,6 +132,7 @@ class SaveBundleManager(
                         entry.name == MANIFEST_FILENAME -> {
                             val json = zip.readBytes().toString(Charsets.UTF_8)
                             manifest = parseManifest(json)
+                            expectedChecksums = parseChecksums(json)
                         }
                         entry.name.startsWith(SAVE_DIR_PREFIX) && !entry.isDirectory -> {
                             val filename = entry.name.removePrefix(SAVE_DIR_PREFIX)
@@ -145,6 +150,15 @@ class SaveBundleManager(
             }
             if (saveFiles.isEmpty()) {
                 return ImportResult.Error("No save files found in bundle")
+            }
+
+            if (expectedChecksums.isNotEmpty()) {
+                val integrity = SaveIntegrityUtil.verifyInMemoryFiles(saveFiles, expectedChecksums)
+                if (!integrity.valid) {
+                    return ImportResult.Error(
+                        "Bundle SHA-256 verification failed: ${integrity.mismatches.joinToString(", ")}"
+                    )
+                }
             }
 
             val folderName = targetFolderName ?: manifest!!.save.folderName
@@ -175,7 +189,7 @@ class SaveBundleManager(
         "unknown"
     }
 
-    private fun serializeManifest(manifest: BundleManifest): String {
+    private fun serializeManifest(manifest: BundleManifest, checksums: Map<String, String> = emptyMap()): String {
         val obj = JSONObject().apply {
             put("version", manifest.version)
             put("exportedAt", manifest.exportedAt)
@@ -193,6 +207,14 @@ class SaveBundleManager(
                     put("gameVersion", manifest.save.gameVersion)
                 }
             )
+            if (checksums.isNotEmpty()) {
+                put(
+                    "checksums",
+                    JSONObject().apply {
+                        checksums.forEach { (k, v) -> put(k, v) }
+                    }
+                )
+            }
             put(
                 "mods",
                 JSONArray().apply {
@@ -210,6 +232,20 @@ class SaveBundleManager(
             )
         }
         return obj.toString(2) // Pretty-print
+    }
+
+    private fun parseChecksums(json: String): Map<String, String> = try {
+        val obj = JSONObject(json).optJSONObject("checksums") ?: return emptyMap()
+        val map = linkedMapOf<String, String>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            val v = obj.optString(k, "")
+            if (v.length == 64) map[k] = v
+        }
+        map
+    } catch (_: Exception) {
+        emptyMap()
     }
 
     private fun parseManifest(json: String): BundleManifest? = try {

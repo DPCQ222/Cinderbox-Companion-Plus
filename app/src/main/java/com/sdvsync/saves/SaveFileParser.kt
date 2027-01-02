@@ -71,6 +71,10 @@ class SaveFileParser {
         val bundleSlotBooleans = mutableMapOf<Int, List<Boolean>>()
         val museumDonatedIds = linkedSetOf<String>()
         val mailReceived = mutableSetOf<String>()
+        val fishCaught = linkedMapOf<String, Int>()
+        val basicShipped = linkedMapOf<String, Int>()
+        val monstersKilled = linkedMapOf<String, Int>()
+        val farmBuildings = linkedSetOf<String>()
         var museumDonatedCount = 0
 
         var currentSeason = 0
@@ -119,6 +123,21 @@ class SaveFileParser {
 
         var inMailReceived = false
 
+        var inFishCaught = false
+        var fishKey = ""
+        var fishCount = 0
+        var fishFirstIntRead = false
+
+        var inBasicShipped = false
+        var shippedKey = ""
+        var shippedCount = 0
+
+        var inMonstersKilled = false
+        var monsterKey = ""
+        var monsterCount = 0
+
+        var inBuilding = false
+
         var inBundleData = false
         var inBundles = false
         var bundleKey = ""
@@ -145,7 +164,28 @@ class SaveFileParser {
                         "craftingRecipes" -> inCraftingRecipes = true
                         "cookingRecipes" -> inCookingRecipes = true
                         "mailReceived" -> inMailReceived = true
+                        "fishCaught" -> inFishCaught = true
+                        "basicShipped" -> inBasicShipped = true
                     }
+                }
+                if (playerDepth > 0 && tagName == "specificMonstersKilled") {
+                    inMonstersKilled = true
+                }
+                if (inFishCaught && tagName == "item") {
+                    fishKey = ""
+                    fishCount = 0
+                    fishFirstIntRead = false
+                }
+                if (inBasicShipped && tagName == "item") {
+                    shippedKey = ""
+                    shippedCount = 0
+                }
+                if (inMonstersKilled && tagName == "item") {
+                    monsterKey = ""
+                    monsterCount = 0
+                }
+                if (tagName == "Building") {
+                    inBuilding = true
                 }
 
                 if (tagName == "FarmAnimal") {
@@ -237,7 +277,39 @@ class SaveFileParser {
                                 recipeValue = text.toIntOrNull() ?: 0
                             }
                         }
+
+                        inFishCaught -> {
+                            if (currentTag == "string" && parentTag == "key") {
+                                fishKey = normalizeItemId(text)
+                            }
+                            if (currentTag == "int" && parentTag == "ArrayOfInt" && !fishFirstIntRead) {
+                                fishCount = text.toIntOrNull() ?: 1
+                                fishFirstIntRead = true
+                            }
+                        }
+
+                        inBasicShipped -> {
+                            if (currentTag == "string" && parentTag == "key") {
+                                shippedKey = normalizeItemId(text)
+                            }
+                            if (currentTag == "int" && parentTag == "value") {
+                                shippedCount = text.toIntOrNull() ?: 0
+                            }
+                        }
+
+                        inMonstersKilled -> {
+                            if (currentTag == "string" && parentTag == "key") {
+                                monsterKey = text
+                            }
+                            if (currentTag == "int" && parentTag == "value") {
+                                monsterCount = text.toIntOrNull() ?: 0
+                            }
+                        }
                     }
+                }
+
+                if (inBuilding && currentTag == "buildingType" && text.isNotBlank()) {
+                    farmBuildings.add(text.trim())
                 }
 
                 if (inFarmAnimal) {
@@ -292,6 +364,33 @@ class SaveFileParser {
                     recipeValue = 0
                 }
 
+                if (inFishCaught && tagName == "item" && fishKey.isNotEmpty()) {
+                    fishCaught[fishKey] = (fishCaught[fishKey] ?: 0) + fishCount.coerceAtLeast(1)
+                    fishKey = ""
+                    fishCount = 0
+                    fishFirstIntRead = false
+                }
+
+                if (inBasicShipped && tagName == "item" && shippedKey.isNotEmpty()) {
+                    if (shippedCount > 0) {
+                        basicShipped[shippedKey] = (basicShipped[shippedKey] ?: 0) + shippedCount
+                    }
+                    shippedKey = ""
+                    shippedCount = 0
+                }
+
+                if (inMonstersKilled && tagName == "item" && monsterKey.isNotEmpty()) {
+                    if (monsterCount > 0) {
+                        monstersKilled[monsterKey] = (monstersKilled[monsterKey] ?: 0) + monsterCount
+                    }
+                    monsterKey = ""
+                    monsterCount = 0
+                }
+
+                if (inBuilding && tagName == "Building") {
+                    inBuilding = false
+                }
+
                 if (inBundles && tagName == "item") {
                     bundleKey.toIntOrNull()?.let { id ->
                         bundleSlotBooleans[id] = currentBundleBools.toList()
@@ -312,6 +411,9 @@ class SaveFileParser {
                 if (inCraftingRecipes && tagName == "craftingRecipes") inCraftingRecipes = false
                 if (inCookingRecipes && tagName == "cookingRecipes") inCookingRecipes = false
                 if (inMailReceived && tagName == "mailReceived") inMailReceived = false
+                if (inFishCaught && tagName == "fishCaught") inFishCaught = false
+                if (inBasicShipped && tagName == "basicShipped") inBasicShipped = false
+                if (inMonstersKilled && tagName == "specificMonstersKilled") inMonstersKilled = false
                 if (tagName == "museumPieces") inMuseumPieces = false
                 if (tagName == "bundles") inBundles = false
                 if (inBundleData && tagName == "bundleData") inBundleData = false
@@ -407,7 +509,11 @@ class SaveFileParser {
             dayOfMonth = dayOfMonth,
             year = year,
             gameVersion = gameVersion,
-            goldenWalnuts = goldenWalnuts
+            goldenWalnuts = goldenWalnuts,
+            fishCaught = fishCaught,
+            basicShipped = basicShipped,
+            monstersKilled = monstersKilled,
+            farmBuildings = farmBuildings
         )
     } catch (e: Exception) {
         AppLogger.e(TAG, "Failed to parse save file", e)

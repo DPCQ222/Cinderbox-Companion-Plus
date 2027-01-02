@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.sdvsync.R
 import com.sdvsync.cinderbox.CinderboxLayoutEvents
 import com.sdvsync.logging.AppLogger
+import com.sdvsync.mods.ContentPatcherConflict
+import com.sdvsync.mods.ContentPatcherConflictAnalyzer
 import com.sdvsync.mods.ModDataStore
 import com.sdvsync.mods.ModDiagnostics
 import com.sdvsync.mods.ModDownloadManager
@@ -39,6 +41,7 @@ data class ModManagerState(
     val installedMods: List<InstalledMod> = emptyList(),
     val updates: Map<String, ModUpdateInfo> = emptyMap(),
     val diagnostics: Map<String, ModDiagnostics> = emptyMap(),
+    val textureConflicts: List<ContentPatcherConflict> = emptyList(),
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val isCheckingUpdates: Boolean = false,
@@ -119,11 +122,13 @@ class ModManagerViewModel(
                 val mods = fileManager.listInstalledMods()
                 val updates = dataStore.getUpdateCache()
                 val diagnostics = analyzeModDiagnostics(mods)
+                val textureConflicts = ContentPatcherConflictAnalyzer.analyzeInstalledMods(mods)
                 _state.update {
                     it.copy(
                         installedMods = mods,
                         updates = updates,
                         diagnostics = diagnostics,
+                        textureConflicts = textureConflicts,
                         isLoading = false,
                         isRefreshing = false
                     )

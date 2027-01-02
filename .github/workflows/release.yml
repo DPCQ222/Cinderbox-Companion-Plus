@@ -1,4 +1,4 @@
-name: Release APK
+name: Release Junimo Box APK
 
 on:
   push:
@@ -16,10 +16,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
-          java-version: '17'
+          java-version: '21'
           distribution: 'temurin'
 
       - name: Setup Gradle
@@ -28,45 +28,48 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Decode release keystore (if configured)
-        id: signing
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      - name: Run Kotlin checks, unit tests & export Junimo UI AAR
         run: |
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > keystore.jks
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-          fi
+          ./gradlew ktlintCheck :app:testDebugUnitTest :app:lintDebug
+          ./gradlew :app:exportJunimoUiForDotnet -PjunimoBuildAar=true
 
-      - name: Run checks and build APK
-        env:
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-        run: |
-          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
-            ./gradlew ktlintCheck testDebugUnitTest lintDebug assembleRelease
-          else
-            ./gradlew ktlintCheck testDebugUnitTest lintDebug minifyReleaseWithR8 assembleDebug
-          fi
+      - name: Setup .NET 9 & Android workload
+        if: ${{ secrets.STARDEW_ASSEMBLIES_ZIP_BASE64 != '' }}
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
 
-      - name: Collect release artifact
-        id: artifact
+      - name: Install .NET Android workload & patch Mono 9.0.14 runtime
+        if: ${{ secrets.STARDEW_ASSEMBLIES_ZIP_BASE64 != '' }}
         run: |
+          dotnet workload install android
+          dotnet restore smapi-host/Launcher/Launcher.csproj -p:AndroidSdkDirectory="$ANDROID_HOME"
+          MONO_PACK=$(find "$HOME/.nuget/packages/microsoft.netcore.app.runtime.mono.android-arm64/9.0.14" "$DOTNET_ROOT/packs/Microsoft.NETCore.App.Runtime.Mono.android-arm64/9.0.14" -name "libmonosgen-2.0.so" 2>/dev/null | head -n 1)
+          echo "Patching $MONO_PACK"
+          cp "$MONO_PACK" "$MONO_PACK.bak"
+          cp smapi-host/SharedLibs/native/arm64-v8a/libmonosgen-2.0.so "$MONO_PACK"
+
+      - name: Restore compile-time Stardew assemblies (never committed)
+        if: ${{ secrets.STARDEW_ASSEMBLIES_ZIP_BASE64 != '' }}
+        env:
+          STARDEW_ASSEMBLIES_ZIP_BASE64: ${{ secrets.STARDEW_ASSEMBLIES_ZIP_BASE64 }}
+        run: |
+          mkdir -p Assemblies-1.6.15.3
+          echo "$STARDEW_ASSEMBLIES_ZIP_BASE64" | base64 --decode > /tmp/assemblies.zip
+          unzip -o /tmp/assemblies.zip -d Assemblies-1.6.15.3
+          rm -f /tmp/assemblies.zip
+
+      - name: Build unified Junimo Box single APK (.NET 9 Android + Kotlin AAR)
+        if: ${{ secrets.STARDEW_ASSEMBLIES_ZIP_BASE64 != '' }}
+        run: |
+          dotnet build smapi-host/Launcher/Launcher.csproj -c Release -p:AndroidSdkDirectory="$ANDROID_HOME"
           mkdir -p release-dist
-          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
-            cp app/build/outputs/apk/release/*.apk release-dist/
-          else
-            cp app/build/outputs/apk/debug/*.apk release-dist/
-          fi
+          VERSION_TAG="${GITHUB_REF_NAME:-v2.0.0}"
+          cp smapi-host/Launcher/bin/Release/net9.0-android/com.sdvsync.plus-Signed.apk "release-dist/JunimoBox-${VERSION_TAG}-arm64.apk"
           ls -lh release-dist/
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') && hashFiles('release-dist/*.apk') != ''
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true

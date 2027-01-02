@@ -52,6 +52,10 @@ fun ModManagerScreen(
     onBrowseClick: () -> Unit = {},
     onModClick: (String) -> Unit = {},
     onOpenNexusMod: (String) -> Unit = {},
+    onGameDownloadClick: () -> Unit = {},
+    onSmapiLogClick: () -> Unit = {},
+    onOpenSmapiEngine: () -> Unit = {},
+    hasDownloadUpdates: Boolean = false,
     viewModel: ModManagerViewModel = koinViewModel()
 ) {
     val state by viewModel.state.collectAsState()
@@ -121,7 +125,16 @@ fun ModManagerScreen(
                     if (canLaunchCinderbox) {
                         PixelIconButton(
                             pixelData = PlayData,
-                            onClick = { CinderboxLauncher.launch(context) },
+                            onClick = {
+                                if (com.sdvsync.runtime.JunimoHostBridge.isEmbeddedSmapiHost &&
+                                    com.sdvsync.runtime.JunimoHostBridge.precheckLaunch() !is
+                                        com.sdvsync.runtime.LaunchPrecheckResult.Ready
+                                ) {
+                                    onOpenSmapiEngine()
+                                } else {
+                                    CinderboxLauncher.launch(context)
+                                }
+                            },
                             contentDescription = stringResource(R.string.launch_cinderbox)
                         )
                     }
@@ -151,337 +164,488 @@ fun ModManagerScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            when {
-                state.isLoading && state.installedMods.isEmpty() -> {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        StardewLoadingPlaque(
-                            modifier = Modifier.align(Alignment.Center)
-                        )
-                    }
-                }
-
-                state.error != null -> {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        Column(
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                state.error!!,
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                            Spacer(Modifier.height(16.dp))
-                            StardewButton(onClick = { viewModel.loadInstalledMods() }) {
-                                Text(stringResource(R.string.action_retry))
-                            }
-                        }
-                    }
-                }
-
-                state.installedMods.isEmpty() -> {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        Column(
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            EmptyState(
-                                title = stringResource(R.string.mods_empty_title),
-                                subtitle = stringResource(R.string.mods_empty_subtitle)
-                            )
-                            Spacer(Modifier.height(24.dp))
-                            StardewButton(
-                                onClick = onBrowseClick,
-                                variant = StardewButtonVariant.Gold
-                            ) {
-                                Text(stringResource(R.string.mods_browse_button))
-                            }
-                            Spacer(Modifier.height(12.dp))
-                            StardewOutlinedButton(
-                                onClick = { importLauncher.launch(archiveMimeTypes) }
-                            ) {
-                                Text(stringResource(R.string.mods_import_button))
-                            }
-                        }
-                    }
-                }
-
-                else -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // Profiles section
-                        if (state.profiles.isNotEmpty() || state.installedMods.isNotEmpty()) {
-                            item {
-                                ProfileSection(
-                                    profiles = state.profiles,
-                                    activeProfileName = state.activeProfileName,
-                                    isApplying = state.isApplyingProfile,
-                                    onSaveCurrent = { showSaveProfileDialog = true },
-                                    onExportBundle = {
-                                        val exportName = state.activeProfileName ?: "MyModSetup"
-                                        viewModel.exportCurrentProfileToFile(exportName) { file ->
-                                            val uri = FileProvider.getUriForFile(
-                                                context,
-                                                "${context.packageName}.fileprovider",
-                                                file
-                                            )
-                                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                                type = "application/json"
-                                                putExtra(Intent.EXTRA_STREAM, uri)
-                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                            }
-                                            context.startActivity(
-                                                Intent.createChooser(
-                                                    shareIntent,
-                                                    context.getString(R.string.profiles_export_chooser_title)
-                                                )
-                                            )
-                                        }
-                                    },
-                                    onImportBundle = {
-                                        importProfileLauncher.launch(
-                                            arrayOf("application/json", "text/plain", "application/octet-stream")
-                                        )
-                                    },
-                                    onApply = { showApplyProfileConfirm = it },
-                                    onDelete = { showDeleteProfileConfirm = it }
-                                )
-                            }
-                        }
-
-                        // Search bar
-                        item {
-                            com.sdvsync.ui.components.StardewTextField(
-                                value = state.searchQuery,
-                                onValueChange = { viewModel.setSearchQuery(it) },
-                                placeholder = stringResource(R.string.mods_search_installed_hint),
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
+            com.sdvsync.ui.components.StardewResponsiveContainer(modifier = Modifier.fillMaxSize()) {
+                when {
+                    state.isLoading && state.installedMods.isEmpty() -> {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            StardewLoadingPlaque(
+                                modifier = Modifier.align(Alignment.Center)
                             )
                         }
+                    }
 
-                        // Filter chips
-                        item {
-                            @OptIn(ExperimentalLayoutApi::class)
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    state.error != null -> {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            Column(
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                com.sdvsync.ui.components.StardewChip(
-                                    selected = state.filter == ModFilter.ALL,
-                                    onClick = { viewModel.setFilter(ModFilter.ALL) },
-                                    label = stringResource(R.string.mods_filter_all)
+                                Text(
+                                    state.error!!,
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodyLarge
                                 )
-                                com.sdvsync.ui.components.StardewChip(
-                                    selected = state.filter == ModFilter.ENABLED,
-                                    onClick = { viewModel.setFilter(ModFilter.ENABLED) },
-                                    label = stringResource(R.string.mods_filter_enabled)
-                                )
-                                com.sdvsync.ui.components.StardewChip(
-                                    selected = state.filter == ModFilter.DISABLED,
-                                    onClick = { viewModel.setFilter(ModFilter.DISABLED) },
-                                    label = stringResource(R.string.mods_filter_disabled)
-                                )
-                                if (state.availableUpdateCount > 0) {
-                                    com.sdvsync.ui.components.StardewChip(
-                                        selected = state.filter == ModFilter.HAS_UPDATE,
-                                        onClick = { viewModel.setFilter(ModFilter.HAS_UPDATE) },
-                                        label = stringResource(R.string.mods_filter_has_update)
-                                    )
-                                }
-                                if (state.issueCount > 0) {
-                                    com.sdvsync.ui.components.StardewChip(
-                                        selected = state.filter == ModFilter.HAS_ISSUES,
-                                        onClick = { viewModel.setFilter(ModFilter.HAS_ISSUES) },
-                                        label = stringResource(
-                                            R.string.mods_filter_has_issues,
-                                            state.issueCount
-                                        )
-                                    )
+                                Spacer(Modifier.height(16.dp))
+                                StardewButton(onClick = { viewModel.loadInstalledMods() }) {
+                                    Text(stringResource(R.string.action_retry))
                                 }
                             }
                         }
+                    }
 
-                        // Multi-select batch action bar
-                        if (state.isSelectionMode) {
-                            item {
-                                StardewCard(modifier = Modifier.fillMaxWidth()) {
-                                    Column(modifier = Modifier.padding(12.dp)) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                stringResource(
-                                                    R.string.mods_batch_selected_count,
-                                                    state.selectedModFolders.size
-                                                ),
-                                                style = MaterialTheme.typography.titleSmall
-                                            )
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                TextButton(onClick = { viewModel.selectAllDisplayed() }) {
-                                                    Text(stringResource(R.string.mods_batch_select_all))
-                                                }
-                                                TextButton(onClick = { viewModel.clearSelection() }) {
-                                                    Text(stringResource(R.string.action_cancel))
-                                                }
-                                            }
-                                        }
-                                        Spacer(Modifier.height(8.dp))
+                    state.installedMods.isEmpty() -> {
+                        val hostState by com.sdvsync.runtime.JunimoHostBridge.hostState.collectAsState()
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            item(key = "workshop_status_empty") {
+                                ModWorkshopHeaderCard(
+                                    smapiVersion = hostState.smapiVersion,
+                                    smapiInstalled = hostState.smapiInstalled,
+                                    totalMods = 0,
+                                    enabledMods = 0,
+                                    issueCount = 0,
+                                    isEmbeddedHost = hostState.isEmbeddedHost,
+                                    onOpenSmapiEngine = onOpenSmapiEngine,
+                                    onOpenSmapiLog = onSmapiLogClick
+                                )
+                            }
+                            item(key = "essential_mods_empty") {
+                                EssentialAndroidModsCard(
+                                    installedUniqueIds = emptySet(),
+                                    onOpenNexusMod = onOpenNexusMod
+                                )
+                            }
+                            item(key = "empty_mod_cta") {
+                                StardewCard {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(16.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        EmptyState(
+                                            title = stringResource(R.string.mods_empty_title),
+                                            subtitle = stringResource(R.string.mods_empty_subtitle)
+                                        )
+                                        Spacer(Modifier.height(14.dp))
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            StardewOutlinedButton(
-                                                onClick = { viewModel.batchSetEnabled(true) },
-                                                modifier = Modifier.weight(1f)
-                                            ) {
-                                                Text(stringResource(R.string.mods_enable))
-                                            }
-                                            StardewOutlinedButton(
-                                                onClick = { viewModel.batchSetEnabled(false) },
-                                                modifier = Modifier.weight(1f)
-                                            ) {
-                                                Text(stringResource(R.string.mods_disable))
-                                            }
                                             StardewButton(
-                                                onClick = { showBatchDeleteConfirm = true },
-                                                variant = StardewButtonVariant.Danger,
+                                                onClick = onBrowseClick,
+                                                variant = StardewButtonVariant.Gold,
                                                 modifier = Modifier.weight(1f)
                                             ) {
-                                                Text(stringResource(R.string.mods_remove_confirm))
+                                                Text(stringResource(R.string.mods_browse_button), maxLines = 1)
+                                            }
+                                            StardewOutlinedButton(
+                                                onClick = { importLauncher.launch(archiveMimeTypes) },
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Text(stringResource(R.string.mods_import_button), maxLines = 1)
                                             }
                                         }
                                     }
                                 }
                             }
                         }
+                    }
 
-                        // Update checking indicator
-                        if (state.isCheckingUpdates) {
+                    else -> {
+                        val hostState by com.sdvsync.runtime.JunimoHostBridge.hostState.collectAsState()
+                        val installedIds = remember(state.installedMods) {
+                            state.installedMods.map { it.manifest.uniqueID.lowercase() }.toSet()
+                        }
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            item(key = "workshop_status_populated") {
+                                ModWorkshopHeaderCard(
+                                    smapiVersion = hostState.smapiVersion,
+                                    smapiInstalled = hostState.smapiInstalled,
+                                    totalMods = state.installedMods.size,
+                                    enabledMods = state.installedMods.count { it.enabled },
+                                    issueCount = state.issueCount,
+                                    isEmbeddedHost = hostState.isEmbeddedHost,
+                                    onOpenSmapiEngine = onOpenSmapiEngine,
+                                    onOpenSmapiLog = onSmapiLogClick
+                                )
+                            }
+                            item(key = "essential_mods_populated") {
+                                EssentialAndroidModsCard(
+                                    installedUniqueIds = installedIds,
+                                    onOpenNexusMod = onOpenNexusMod
+                                )
+                            }
+                            // Toolbox quick-access strip: Game Download & SMAPI Log
+                            item(key = "toolbox_quick_strip") {
+                                val isZh =
+                                    androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "zh"
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    val isEmbeddedHost = com.sdvsync.runtime.JunimoHostBridge.isEmbeddedSmapiHost
+                                    StardewOutlinedButton(
+                                        onClick = {
+                                            if (isEmbeddedHost) {
+                                                onOpenSmapiEngine()
+                                            } else {
+                                                onGameDownloadClick()
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(
+                                            when {
+                                                isEmbeddedHost -> if (isZh) "SMAPI 引擎中心" else "SMAPI Engine"
+                                                hasDownloadUpdates -> if (isZh) "游戏下载 • 有更新" else "Download • Update"
+                                                else -> if (isZh) "游戏与组件下载" else "Game Downloads"
+                                            },
+                                            maxLines = 1
+                                        )
+                                    }
+                                    StardewOutlinedButton(
+                                        onClick = onSmapiLogClick,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(
+                                            if (isZh) "SMAPI 日志诊断" else "SMAPI Log",
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Content Patcher texture override conflict card (collapsible)
+                            if (state.textureConflicts.isNotEmpty()) {
+                                item(key = "cp_conflicts") {
+                                    val isZh =
+                                        androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language ==
+                                            "zh"
+                                    var expandConflicts by remember { mutableStateOf(false) }
+                                    StardewCard(modifier = Modifier.fillMaxWidth()) {
+                                        Column(modifier = Modifier.padding(12.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                val conflictCount = state.textureConflicts.size
+                                                Text(
+                                                    text = if (isZh) {
+                                                        "检测到 $conflictCount 处贴图/资源覆盖冲突"
+                                                    } else {
+                                                        "$conflictCount Content Patcher conflicts"
+                                                    },
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    color = MaterialTheme.colorScheme.tertiary
+                                                )
+                                                TextButton(onClick = { expandConflicts = !expandConflicts }) {
+                                                    Text(
+                                                        if (expandConflicts) {
+                                                            if (isZh) "收起" else "Hide"
+                                                        } else {
+                                                            if (isZh) "查看" else "Details"
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                            if (expandConflicts) {
+                                                Spacer(Modifier.height(6.dp))
+                                                state.textureConflicts.take(12).forEach { conflict ->
+                                                    Text(
+                                                        text = "• ${conflict.targetAsset}",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                    Text(
+                                                        text = "  ${conflict.modNames.joinToString(" / ")}",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Profiles section
+                            if (state.profiles.isNotEmpty() || state.installedMods.isNotEmpty()) {
+                                item {
+                                    ProfileSection(
+                                        profiles = state.profiles,
+                                        activeProfileName = state.activeProfileName,
+                                        isApplying = state.isApplyingProfile,
+                                        onSaveCurrent = { showSaveProfileDialog = true },
+                                        onExportBundle = {
+                                            val exportName = state.activeProfileName ?: "MyModSetup"
+                                            viewModel.exportCurrentProfileToFile(exportName) { file ->
+                                                val uri = FileProvider.getUriForFile(
+                                                    context,
+                                                    "${context.packageName}.fileprovider",
+                                                    file
+                                                )
+                                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                    type = "application/json"
+                                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                }
+                                                context.startActivity(
+                                                    Intent.createChooser(
+                                                        shareIntent,
+                                                        context.getString(R.string.profiles_export_chooser_title)
+                                                    )
+                                                )
+                                            }
+                                        },
+                                        onImportBundle = {
+                                            importProfileLauncher.launch(
+                                                arrayOf("application/json", "text/plain", "application/octet-stream")
+                                            )
+                                        },
+                                        onApply = { showApplyProfileConfirm = it },
+                                        onDelete = { showDeleteProfileConfirm = it }
+                                    )
+                                }
+                            }
+
+                            // Search bar
                             item {
-                                StardewCard {
-                                    Row(
+                                com.sdvsync.ui.components.StardewTextField(
+                                    value = state.searchQuery,
+                                    onValueChange = { viewModel.setSearchQuery(it) },
+                                    placeholder = stringResource(R.string.mods_search_installed_hint),
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+
+                            // Filter chips
+                            item {
+                                @OptIn(ExperimentalLayoutApi::class)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    com.sdvsync.ui.components.StardewChip(
+                                        selected = state.filter == ModFilter.ALL,
+                                        onClick = { viewModel.setFilter(ModFilter.ALL) },
+                                        label = stringResource(R.string.mods_filter_all)
+                                    )
+                                    com.sdvsync.ui.components.StardewChip(
+                                        selected = state.filter == ModFilter.ENABLED,
+                                        onClick = { viewModel.setFilter(ModFilter.ENABLED) },
+                                        label = stringResource(R.string.mods_filter_enabled)
+                                    )
+                                    com.sdvsync.ui.components.StardewChip(
+                                        selected = state.filter == ModFilter.DISABLED,
+                                        onClick = { viewModel.setFilter(ModFilter.DISABLED) },
+                                        label = stringResource(R.string.mods_filter_disabled)
+                                    )
+                                    if (state.availableUpdateCount > 0) {
+                                        com.sdvsync.ui.components.StardewChip(
+                                            selected = state.filter == ModFilter.HAS_UPDATE,
+                                            onClick = { viewModel.setFilter(ModFilter.HAS_UPDATE) },
+                                            label = stringResource(R.string.mods_filter_has_update)
+                                        )
+                                    }
+                                    if (state.issueCount > 0) {
+                                        com.sdvsync.ui.components.StardewChip(
+                                            selected = state.filter == ModFilter.HAS_ISSUES,
+                                            onClick = { viewModel.setFilter(ModFilter.HAS_ISSUES) },
+                                            label = stringResource(
+                                                R.string.mods_filter_has_issues,
+                                                state.issueCount
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Multi-select batch action bar
+                            if (state.isSelectionMode) {
+                                item {
+                                    StardewCard(modifier = Modifier.fillMaxWidth()) {
+                                        Column(modifier = Modifier.padding(12.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    stringResource(
+                                                        R.string.mods_batch_selected_count,
+                                                        state.selectedModFolders.size
+                                                    ),
+                                                    style = MaterialTheme.typography.titleSmall
+                                                )
+                                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    TextButton(onClick = { viewModel.selectAllDisplayed() }) {
+                                                        Text(stringResource(R.string.mods_batch_select_all))
+                                                    }
+                                                    TextButton(onClick = { viewModel.clearSelection() }) {
+                                                        Text(stringResource(R.string.action_cancel))
+                                                    }
+                                                }
+                                            }
+                                            Spacer(Modifier.height(8.dp))
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                StardewOutlinedButton(
+                                                    onClick = { viewModel.batchSetEnabled(true) },
+                                                    modifier = Modifier.weight(1f)
+                                                ) {
+                                                    Text(stringResource(R.string.mods_enable))
+                                                }
+                                                StardewOutlinedButton(
+                                                    onClick = { viewModel.batchSetEnabled(false) },
+                                                    modifier = Modifier.weight(1f)
+                                                ) {
+                                                    Text(stringResource(R.string.mods_disable))
+                                                }
+                                                StardewButton(
+                                                    onClick = { showBatchDeleteConfirm = true },
+                                                    variant = StardewButtonVariant.Danger,
+                                                    modifier = Modifier.weight(1f)
+                                                ) {
+                                                    Text(stringResource(R.string.mods_remove_confirm))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Update checking indicator
+                            if (state.isCheckingUpdates) {
+                                item {
+                                    StardewCard {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            com.sdvsync.ui.components.PixelLoadingSpinner(
+                                                size = 20.dp
+                                            )
+                                            Spacer(Modifier.width(12.dp))
+                                            Text(
+                                                stringResource(R.string.mods_checking_updates),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Update banner + Update All button
+                            val updateCount = state.availableUpdateCount
+                            if (updateCount > 0) {
+                                item {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        if (state.filter != ModFilter.HAS_UPDATE) {
+                                            UpdateBanner(
+                                                updateCount = updateCount,
+                                                onClick = { viewModel.setFilter(ModFilter.HAS_UPDATE) }
+                                            )
+                                        }
+                                        StardewButton(
+                                            onClick = { viewModel.updateAllMods() },
+                                            enabled = !state.isUpdatingAll,
+                                            variant = StardewButtonVariant.Action,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text(
+                                                if (state.isUpdatingAll) {
+                                                    stringResource(R.string.mods_updating_all)
+                                                } else {
+                                                    stringResource(R.string.mods_update_all_button, updateCount)
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (state.displayedMods.isEmpty()) {
+                                item {
+                                    Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                            .padding(vertical = 32.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        com.sdvsync.ui.components.PixelLoadingSpinner(
-                                            size = 20.dp
-                                        )
-                                        Spacer(Modifier.width(12.dp))
                                         Text(
-                                            stringResource(R.string.mods_checking_updates),
-                                            style = MaterialTheme.typography.bodySmall,
+                                            stringResource(R.string.mods_no_matching),
+                                            style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
                             }
-                        }
 
-                        // Update banner + Update All button
-                        val updateCount = state.availableUpdateCount
-                        if (updateCount > 0) {
-                            item {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    if (state.filter != ModFilter.HAS_UPDATE) {
-                                        UpdateBanner(
-                                            updateCount = updateCount,
-                                            onClick = { viewModel.setFilter(ModFilter.HAS_UPDATE) }
-                                        )
-                                    }
-                                    StardewButton(
-                                        onClick = { viewModel.updateAllMods() },
-                                        enabled = !state.isUpdatingAll,
-                                        variant = StardewButtonVariant.Action,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            if (state.isUpdatingAll) {
-                                                stringResource(R.string.mods_updating_all)
+                            itemsIndexed(
+                                state.displayedMods,
+                                key = { _, mod -> "${mod.folderName}:${mod.manifest.uniqueID}" }
+                            ) { index, mod ->
+                                val updateInfo = state.updates[mod.manifest.uniqueID]
+                                val diag = state.diagnostics[mod.manifest.uniqueID]
+                                StaggeredAnimatedItem(index = index) {
+                                    ModCard(
+                                        mod = mod,
+                                        hasUpdate = updateInfo?.hasUpdate == true,
+                                        updateInfo = updateInfo,
+                                        diagnostics = diag,
+                                        selectionMode = state.isSelectionMode,
+                                        selected = mod.folderName in state.selectedModFolders,
+                                        onToggle = { enabled ->
+                                            viewModel.toggleMod(
+                                                mod.folderName,
+                                                enabled
+                                            )
+                                        },
+                                        onClick = {
+                                            if (state.isSelectionMode) {
+                                                viewModel.toggleSelection(mod.folderName)
                                             } else {
-                                                stringResource(R.string.mods_update_all_button, updateCount)
+                                                onModClick(mod.manifest.uniqueID)
                                             }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        if (state.displayedMods.isEmpty()) {
-                            item {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 32.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        stringResource(R.string.mods_no_matching),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        onLongClick = {
+                                            if (state.isSelectionMode) {
+                                                viewModel.toggleSelection(mod.folderName)
+                                            } else {
+                                                viewModel.enterSelectionMode(mod.folderName)
+                                            }
+                                        }
                                     )
                                 }
                             }
-                        }
 
-                        itemsIndexed(
-                            state.displayedMods,
-                            key = { _, mod -> "${mod.folderName}:${mod.manifest.uniqueID}" }
-                        ) { index, mod ->
-                            val updateInfo = state.updates[mod.manifest.uniqueID]
-                            val diag = state.diagnostics[mod.manifest.uniqueID]
-                            StaggeredAnimatedItem(index = index) {
-                                ModCard(
-                                    mod = mod,
-                                    hasUpdate = updateInfo?.hasUpdate == true,
-                                    updateInfo = updateInfo,
-                                    diagnostics = diag,
-                                    selectionMode = state.isSelectionMode,
-                                    selected = mod.folderName in state.selectedModFolders,
-                                    onToggle = { enabled ->
-                                        viewModel.toggleMod(
-                                            mod.folderName,
-                                            enabled
-                                        )
-                                    },
-                                    onClick = {
-                                        if (state.isSelectionMode) {
-                                            viewModel.toggleSelection(mod.folderName)
-                                        } else {
-                                            onModClick(mod.manifest.uniqueID)
-                                        }
-                                    },
-                                    onLongClick = {
-                                        if (state.isSelectionMode) {
-                                            viewModel.toggleSelection(mod.folderName)
-                                        } else {
-                                            viewModel.enterSelectionMode(mod.folderName)
-                                        }
-                                    }
-                                )
-                            }
-                        }
-
-                        // Browse mods button at bottom
-                        item {
-                            Spacer(Modifier.height(8.dp))
-                            StardewButton(
-                                onClick = onBrowseClick,
-                                variant = StardewButtonVariant.Gold,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(stringResource(R.string.mods_browse_button))
+                            // Browse mods button at bottom
+                            item {
+                                Spacer(Modifier.height(8.dp))
+                                StardewButton(
+                                    onClick = onBrowseClick,
+                                    variant = StardewButtonVariant.Gold,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(stringResource(R.string.mods_browse_button))
+                                }
                             }
                         }
                     }

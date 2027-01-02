@@ -1,6 +1,5 @@
 package com.sdvsync.ui.components
 
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -15,9 +14,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,23 +36,30 @@ import com.sdvsync.ui.viewmodels.SaveEntry
  *   landscape artwork, with the Sync Status badge anchored in the upper-right corner.
  */
 @Composable
-fun SaveCard(save: SaveEntry, onClick: () -> Unit) {
+fun SaveCard(save: SaveEntry, onClick: () -> Unit, footerContent: (@Composable ColumnScope.() -> Unit)? = null) {
     val meta = save.localMeta ?: save.cloudMeta
     val extras = SdvSyncThemeExtras.colors
     val parchmentColor = MaterialTheme.colorScheme.surfaceContainerHigh
 
-    val seasonResId = remember(meta?.season) {
-        when (StardewSeason.fromSaveSeason((meta?.season ?: 0).toString())) {
-            StardewSeason.SPRING -> R.drawable.season_spring
-            StardewSeason.SUMMER -> R.drawable.season_summer
-            StardewSeason.FALL -> R.drawable.season_fall
-            StardewSeason.WINTER -> R.drawable.season_winter
+    val seasonResId = remember(meta?.season, extras.isDark) {
+        val season = StardewSeason.fromSaveSeason((meta?.season ?: 0).toString())
+        if (extras.isDark) {
+            when (season) {
+                StardewSeason.SPRING -> R.drawable.season_spring_night
+                StardewSeason.SUMMER -> R.drawable.season_summer_night
+                StardewSeason.FALL -> R.drawable.season_fall_night
+                StardewSeason.WINTER -> R.drawable.season_winter_night
+            }
+        } else {
+            when (season) {
+                StardewSeason.SPRING -> R.drawable.season_spring
+                StardewSeason.SUMMER -> R.drawable.season_summer
+                StardewSeason.FALL -> R.drawable.season_fall
+                StardewSeason.WINTER -> R.drawable.season_winter
+            }
         }
     }
-    val res = LocalContext.current.resources
-    val seasonBitmap = remember(seasonResId) {
-        BitmapFactory.decodeResource(res, seasonResId)?.asImageBitmap()
-    }
+    val seasonBitmap = rememberCachedDrawableBitmap(seasonResId, useRgb565 = true)
 
     StardewCard(onClick = onClick) {
         Box(
@@ -63,21 +67,20 @@ fun SaveCard(save: SaveEntry, onClick: () -> Unit) {
                 .fillMaxWidth()
                 .heightIn(min = 128.dp)
         ) {
-            // Right-half full-height unobstructed 16-bit seasonal vista with smooth parchment blend
+            // Right-side natural 3:2 seasonal vista with smooth parchment fade (never stretched)
             if (meta != null && seasonBitmap != null) {
                 Box(
-                    modifier = Modifier
-                        .matchParentSize()
+                    modifier = Modifier.matchParentSize()
                 ) {
                     Image(
                         bitmap = seasonBitmap,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        alignment = Alignment.CenterEnd,
+                        alignment = Alignment.Center,
                         filterQuality = FilterQuality.None,
                         modifier = Modifier
                             .fillMaxHeight()
-                            .fillMaxWidth(0.56f)
+                            .fillMaxWidth(0.68f)
                             .align(Alignment.CenterEnd)
                     )
                     // Smooth horizontal fade from opaque parchment on the left into transparent scenery on the right
@@ -87,9 +90,9 @@ fun SaveCard(save: SaveEntry, onClick: () -> Unit) {
                             .background(
                                 Brush.horizontalGradient(
                                     0.0f to parchmentColor,
-                                    0.44f to parchmentColor,
-                                    0.66f to parchmentColor.copy(alpha = 0.62f),
-                                    0.86f to parchmentColor.copy(alpha = 0.08f),
+                                    0.38f to parchmentColor,
+                                    0.62f to parchmentColor.copy(alpha = 0.58f),
+                                    0.86f to parchmentColor.copy(alpha = 0.06f),
                                     1.0f to Color.Transparent
                                 )
                             )
@@ -247,6 +250,14 @@ fun SaveCard(save: SaveEntry, onClick: () -> Unit) {
                 }
             }
         }
+        if (footerContent != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(parchmentColor),
+                content = footerContent
+            )
+        }
     }
 }
 
@@ -285,17 +296,19 @@ fun SyncStatusBadge(save: SaveEntry, onScenicRibbon: Boolean = false) {
     }
 
     val containerBg = if (onScenicRibbon) {
-        if (extras.isDark) Color(0xE0281C16) else Color(0xF0FFE6AC)
+        if (extras.isDark) Color(0xEC281C16) else Color(0xF5FFE8B2)
     } else {
-        color.copy(alpha = 0.14f)
+        MaterialTheme.colorScheme.surfaceContainer
     }
 
-    Surface(
-        shape = MaterialTheme.shapes.small,
-        color = containerBg
+    Box(
+        modifier = Modifier
+            .pixelBorderThin()
+            .padding(3.dp)
+            .background(containerBg)
+            .padding(horizontal = 6.dp, vertical = 2.dp)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {

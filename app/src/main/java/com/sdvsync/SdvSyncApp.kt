@@ -12,8 +12,11 @@ import com.sdvsync.cache.AppCacheManager
 import com.sdvsync.di.appModule
 import com.sdvsync.logging.AppLogger
 import com.sdvsync.logging.JavaSteamLogBridge
+import com.sdvsync.saves.assets.OfficialGameAssets
+import com.sdvsync.ui.AppModePreferences
 import `in`.dragonbra.javasteam.util.log.LogManager
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,29 +28,40 @@ import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 
-class SdvSyncApp :
-    Application(),
-    SingletonImageLoader.Factory {
+/**
+ * Shared application bootstrapper invoked both by standalone [SdvSyncApp]
+ * and by the unified `.NET 9 Android` host `JunimoApplication.OnCreate()`.
+ */
+object SdvSyncBootstrap {
 
+    private val initialized = AtomicBoolean(false)
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    override fun onCreate() {
-        super.onCreate()
-        AppLogger.init(this)
+    @JvmStatic
+    fun init(app: Application) {
+        if (!initialized.compareAndSet(false, true)) return
+        AppLogger.init(app)
+        AppModePreferences.init(app)
+        OfficialGameAssets.init(app)
         installCrashHandler()
         patchVZipBufferPool()
         LogManager.addListener(JavaSteamLogBridge())
-        startKoin {
-            androidLogger()
-            androidContext(this@SdvSyncApp)
-            modules(appModule)
+        if (GlobalContext.getOrNull() == null) {
+            startKoin {
+                androidLogger()
+                androidContext(app)
+                modules(appModule)
+            }
+        }
+        SingletonImageLoader.setSafe { context ->
+            buildImageLoader(app, context)
         }
         appScope.launch {
-            AppCacheManager.cleanupStaleTempFiles(cacheDir)
+            AppCacheManager.cleanupStaleTempFiles(app.cacheDir)
         }
     }
 
-    override fun newImageLoader(context: PlatformContext): ImageLoader {
+    internal fun buildImageLoader(app: Application, context: PlatformContext): ImageLoader {
         val sharedHttpClient = GlobalContext.getOrNull()?.get<OkHttpClient>()
         return ImageLoader.Builder(context)
             .components {
@@ -62,7 +76,7 @@ class SdvSyncApp :
             }
             .diskCache {
                 DiskCache.Builder()
-                    .directory(File(cacheDir, AppCacheManager.COIL_IMAGE_CACHE_DIR).toOkioPath())
+                    .directory(File(app.cacheDir, AppCacheManager.COIL_IMAGE_CACHE_DIR).toOkioPath())
                     .maxSizeBytes(64L * 1024 * 1024)
                     .build()
             }
@@ -97,4 +111,17 @@ class SdvSyncApp :
             AppLogger.w("SdvSyncApp", "Could not patch VZipUtil ThreadLocal", e)
         }
     }
+}
+
+class SdvSyncApp :
+    Application(),
+    SingletonImageLoader.Factory {
+
+    override fun onCreate() {
+        super.onCreate()
+        SdvSyncBootstrap.init(this)
+    }
+
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        SdvSyncBootstrap.buildImageLoader(this, context)
 }

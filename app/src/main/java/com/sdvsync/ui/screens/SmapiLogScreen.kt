@@ -184,6 +184,68 @@ fun SmapiLogScreen(
                         )
                     }
 
+                    // Slow-startup mod timing ranking card
+                    if (state.slowMods.isNotEmpty()) {
+                        val isZh =
+                            androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "zh"
+                        var expandTimings by remember { mutableStateOf(false) }
+                        StardewCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (isZh) {
+                                            "慢启动 Mod 耗时排行 (Top ${state.slowMods.size})"
+                                        } else {
+                                            "Slow-Startup Mod Ranking (Top ${state.slowMods.size})"
+                                        },
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.tertiary
+                                    )
+                                    TextButton(onClick = { expandTimings = !expandTimings }) {
+                                        Text(
+                                            if (expandTimings) {
+                                                if (isZh) "收起" else "Hide"
+                                            } else {
+                                                if (isZh) "展开" else "Show"
+                                            }
+                                        )
+                                    }
+                                }
+                                if (expandTimings) {
+                                    Spacer(Modifier.height(6.dp))
+                                    state.slowMods.forEachIndexed { idx, item ->
+                                        val secText = String.format(
+                                            java.util.Locale.US,
+                                            "%.1fs",
+                                            item.durationMs / 1000.0
+                                        )
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 2.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                text = "${idx + 1}. ${item.modName}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Text(
+                                                text = secText,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // Smart diagnostics summary card
                     if (state.diagnostics.isNotEmpty()) {
                         SmapiDiagnosticsCard(

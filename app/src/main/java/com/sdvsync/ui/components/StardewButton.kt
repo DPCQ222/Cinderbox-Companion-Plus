@@ -38,7 +38,7 @@ enum class StardewButtonVariant {
     Danger
 }
 
-private val ButtonPadding = PaddingValues(horizontal = 18.dp, vertical = 11.dp)
+private val ButtonPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
 
 /**
  * Authentic Stardew Valley carved wooden parchment plaque button.
@@ -129,6 +129,7 @@ fun StardewButton(
                 indication = null,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    com.sdvsync.ui.audio.StardewSoundManager.play(com.sdvsync.ui.audio.StardewSfx.CLICK)
                     onClick()
                 }
             )
@@ -200,6 +201,7 @@ fun StardewOutlinedButton(
                 indication = null,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    com.sdvsync.ui.audio.StardewSoundManager.play(com.sdvsync.ui.audio.StardewSfx.CLICK)
                     onClick()
                 }
             )

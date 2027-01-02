@@ -24,11 +24,70 @@ data class SmapiDiagnosticItem(
     val suggestedNexusModId: String? = null
 )
 
+data class SmapiModTiming(val modName: String, val durationMs: Long)
+
 /**
  * Pure-Kotlin structured analyzer for SMAPI-latest.txt / SMAPI-crash.txt logs.
- * Extracts skipped mods with classified root causes and aggregates runtime ERRORs per mod.
+ * Extracts skipped mods with classified root causes, aggregates runtime ERRORs per mod,
+ * and computes slow-startup mod timing rankings.
  */
 object SmapiLogAnalyzer {
+
+    private val TIMESTAMP_SOURCE_REGEX = Regex("""^\[(\d{2}):(\d{2}):(\d{2})\s+\w+\s+([^\]]+)\]\s*(.*)$""")
+    private val EXPLICIT_TIMING_MS_REGEX = Regex("""took\s+(\d+)\s*ms""", RegexOption.IGNORE_CASE)
+    private val EXPLICIT_TIMING_SEC_REGEX = Regex("""took\s+(\d+(?:\.\d+)?)\s*s\b""", RegexOption.IGNORE_CASE)
+
+    fun analyzeStartupTimings(rawText: String, limit: Int = 10): List<SmapiModTiming> {
+        if (rawText.isBlank()) return emptyList()
+        val totalsMs = linkedMapOf<String, Long>()
+        var prevSec: Int? = null
+        var prevSource: String? = null
+
+        for (line in rawText.lines()) {
+            val match = TIMESTAMP_SOURCE_REGEX.find(line) ?: continue
+            val h = match.groupValues[1].toIntOrNull() ?: continue
+            val m = match.groupValues[2].toIntOrNull() ?: continue
+            val s = match.groupValues[3].toIntOrNull() ?: continue
+            val source = match.groupValues[4].trim()
+            val message = match.groupValues[5]
+
+            // Stop measuring startup once SMAPI reports game launch ready
+            if (source.equals("SMAPI", ignoreCase = true) &&
+                (
+                    message.contains("Type 'help' for help", ignoreCase = true) ||
+                        message.contains("Game launched", ignoreCase = true)
+                    )
+            ) {
+                break
+            }
+
+            // Explicit timing message (e.g. "took 1450 ms" or "took 2.4s")
+            val explicitMs = EXPLICIT_TIMING_MS_REGEX.find(message)?.groupValues?.getOrNull(1)?.toLongOrNull()
+                ?: EXPLICIT_TIMING_SEC_REGEX.find(message)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+                    ?.let { (it * 1000.0).toLong() }
+
+            if (explicitMs != null && explicitMs > 0 && source.lowercase(Locale.ROOT) !in GENERIC_SOURCES) {
+                totalsMs[source] = (totalsMs[source] ?: 0L) + explicitMs
+            }
+
+            val currentSec = h * 3600 + m * 60 + s
+            if (prevSec != null && prevSource != null && prevSource.lowercase(Locale.ROOT) !in GENERIC_SOURCES) {
+                var deltaSec = currentSec - prevSec
+                if (deltaSec < 0) deltaSec += 86400
+                if (deltaSec in 1..120) {
+                    totalsMs[prevSource] = (totalsMs[prevSource] ?: 0L) + deltaSec * 1000L
+                }
+            }
+            prevSec = currentSec
+            prevSource = source
+        }
+
+        return totalsMs.entries
+            .filter { it.value >= 200L }
+            .sortedByDescending { it.value }
+            .take(limit)
+            .map { SmapiModTiming(modName = it.key, durationMs = it.value) }
+    }
 
     private val SKIPPED_HEADER_REGEX = Regex("""Skipped mods""", RegexOption.IGNORE_CASE)
     private val SKIPPED_BULLET_REGEX = Regex("""^\s*-\s+(.+?)\s+because\s+(.+)$""", RegexOption.IGNORE_CASE)

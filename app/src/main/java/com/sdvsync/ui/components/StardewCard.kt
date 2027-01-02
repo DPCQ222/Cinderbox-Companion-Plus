@@ -25,7 +25,10 @@ fun StardewCard(
 
     Surface(
         modifier = if (onClick != null) {
-            cardModifier.clickable(onClick = onClick)
+            cardModifier.clickable {
+                com.sdvsync.ui.audio.StardewSoundManager.play(com.sdvsync.ui.audio.StardewSfx.CLICK)
+                onClick()
+            }
         } else {
             cardModifier
         },

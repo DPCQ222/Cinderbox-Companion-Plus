@@ -13,7 +13,11 @@ data class SaveFileData(
     val dayOfMonth: Int = 1,
     val year: Int = 1,
     val gameVersion: String = "",
-    val goldenWalnuts: Int = 0
+    val goldenWalnuts: Int = 0,
+    val fishCaught: Map<String, Int> = emptyMap(),
+    val basicShipped: Map<String, Int> = emptyMap(),
+    val monstersKilled: Map<String, Int> = emptyMap(),
+    val farmBuildings: Set<String> = emptySet()
 )
 
 data class FarmerStats(

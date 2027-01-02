@@ -66,9 +66,21 @@ internal fun buildSteamConnectionCandidates(
     defaultTcp: ServerRecord? = ServerRecord.tryCreateSocketServer(SmartCMServerList.defaultServerNetFilter),
     defaultWebSocket: ServerRecord = ServerRecord.createWebSocketServer(
         SmartCMServerList.defaultServerWebSocket
-    )
+    ),
+    transportPref: com.sdvsync.ui.SteamTransportPref = com.sdvsync.ui.AppModePreferences.steamTransportPref.value,
+    lastGoodEndpoint: String? = com.sdvsync.ui.AppModePreferences.lastGoodCmEndpoint
 ): List<ServerRecord> {
     val uniqueServers = servers.distinct()
+    val preferredSaved = lastGoodEndpoint?.let { saved ->
+        uniqueServers.firstOrNull { "${it.host}:${it.port}" == saved }
+            ?: runCatching {
+                if (saved.contains(":443") || !saved.contains(":")) {
+                    ServerRecord.createWebSocketServer(saved)
+                } else {
+                    ServerRecord.tryCreateSocketServer(saved)
+                }
+            }.getOrNull()
+    }
     val webSocketCandidates = uniqueServers
         .filter { it.protocolTypes.contains(ProtocolTypes.WEB_SOCKET) }
         .take(MAX_WS_CANDIDATES)
@@ -77,10 +89,25 @@ internal fun buildSteamConnectionCandidates(
         .take(MAX_TCP_CANDIDATES)
 
     return buildList {
-        addAll(webSocketCandidates)
-        add(defaultWebSocket)
-        addAll(tcpCandidates)
-        defaultTcp?.let(::add)
+        preferredSaved?.let(::add)
+        when (transportPref) {
+            com.sdvsync.ui.SteamTransportPref.WS_ONLY -> {
+                addAll(webSocketCandidates)
+                add(defaultWebSocket)
+            }
+            com.sdvsync.ui.SteamTransportPref.TCP_FIRST -> {
+                addAll(tcpCandidates)
+                defaultTcp?.let(::add)
+                addAll(webSocketCandidates)
+                add(defaultWebSocket)
+            }
+            com.sdvsync.ui.SteamTransportPref.AUTO_WS_FIRST -> {
+                addAll(webSocketCandidates)
+                add(defaultWebSocket)
+                addAll(tcpCandidates)
+                defaultTcp?.let(::add)
+            }
+        }
     }.distinct()
 }
 
@@ -131,6 +158,8 @@ internal enum class DisconnectDisposition {
 
 class SteamClientManager(context: Context, sessionStore: SteamSessionStore) {
 
+    private val appContext: Context = context.applicationContext
+
     companion object {
         private const val TAG = "SteamClientManager"
         private const val TRANSPORT_SHUTDOWN_TIMEOUT_MS = 5_000L
@@ -147,6 +176,7 @@ class SteamClientManager(context: Context, sessionStore: SteamSessionStore) {
     private val transportLifecycleLock = Any()
     private val disconnectLatch = TransportDisconnectLatch()
     private var retryAwaitingClaim = false
+    private var activeCandidateEndpoint: String? = null
 
     private val _connectionState = MutableStateFlow(ConnectionState.DISCONNECTED)
     val connectionState: StateFlow<ConnectionState> = _connectionState.asStateFlow()
@@ -182,14 +212,14 @@ class SteamClientManager(context: Context, sessionStore: SteamSessionStore) {
             builder.withProtocolTypes(steamProtocolTypes)
             builder.withConnectionFactory(stableSteamConnectionFactory)
             builder.withServerListProvider(FileServerListProvider(serverListFile))
-            builder.withConnectionTimeout(15_000L)
+            builder.withConnectionTimeout(8_000L)
             if (savedCellId > 0) {
                 builder.withCellID(savedCellId)
             }
             builder.withHttpClient(
                 OkHttpClient.Builder()
-                    .connectTimeout(10, TimeUnit.SECONDS)
-                    .readTimeout(30, TimeUnit.SECONDS)
+                    .connectTimeout(8, TimeUnit.SECONDS)
+                    .readTimeout(20, TimeUnit.SECONDS)
                     .writeTimeout(15, TimeUnit.SECONDS)
                     .build()
             )
@@ -297,6 +327,7 @@ class SteamClientManager(context: Context, sessionStore: SteamSessionStore) {
 
         _connectionState.value = ConnectionState.CONNECTING
         retryAwaitingClaim = false
+        activeCandidateEndpoint = "${candidate.host}:${candidate.port}"
         AppLogger.i(
             TAG,
             "Connecting to Steam CM ${candidate.host}:${candidate.port} " +
@@ -346,6 +377,9 @@ class SteamClientManager(context: Context, sessionStore: SteamSessionStore) {
         }
 
         AppLogger.d(TAG, "Connected to Steam")
+        activeCandidateEndpoint?.let { endpoint ->
+            com.sdvsync.ui.AppModePreferences.recordLastGoodCmEndpoint(appContext, endpoint)
+        }
         retryAwaitingClaim = false
         connectionPlan.clear()
         _connectionState.value = ConnectionState.CONNECTED
@@ -394,6 +428,7 @@ class SteamClientManager(context: Context, sessionStore: SteamSessionStore) {
 
         val nextCandidate = connectionPlan.retry() ?: return@synchronized false
         retryAwaitingClaim = false
+        activeCandidateEndpoint = "${nextCandidate.host}:${nextCandidate.port}"
         AppLogger.w(
             TAG,
             "CM connection failed; retrying ${nextCandidate.host}:${nextCandidate.port} " +

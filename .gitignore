@@ -18,3 +18,9 @@ local.properties
 smapi-internal.zip
 CINDERBOX_INSTALL_INSTRUCTIONS.md
 kls_database.db
+Assemblies-1.6.15.3/
+smapi-host/**/bin/
+smapi-host/**/obj/
+smapi-host/.vs/
+smapi-host/Launcher/JunimoDeps/
+*.aar

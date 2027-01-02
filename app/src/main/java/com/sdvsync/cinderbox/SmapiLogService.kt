@@ -1,6 +1,8 @@
 package com.sdvsync.cinderbox
 
+import android.content.Context
 import com.sdvsync.logging.AppLogger
+import com.sdvsync.runtime.JunimoHostBridge
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -52,7 +54,7 @@ internal fun detectSmapiLogLevel(line: String): SmapiLogLevel {
     }
 }
 
-class SmapiLogService(private val httpClient: OkHttpClient) {
+class SmapiLogService(private val httpClient: OkHttpClient, private val context: Context? = null) {
     companion object {
         private const val TAG = "SmapiLogService"
         private const val SMAPI_LOG_PARSER_URL = "https://smapi.io/log"
@@ -65,9 +67,18 @@ class SmapiLogService(private val httpClient: OkHttpClient) {
         )
     }
 
-    fun findLogFile(): File? = CANDIDATE_LOG_PATHS
-        .map(::File)
-        .firstOrNull { it.isFile && it.canRead() }
+    fun findLogFile(): File? {
+        val embeddedCandidates = context?.let { ctx ->
+            JunimoHostBridge.errorLogsDir(ctx)?.let { dir ->
+                listOf(
+                    File(dir, "SMAPI-latest.txt"),
+                    File(dir, "SMAPI-crash.txt")
+                )
+            }
+        }.orEmpty()
+        return (embeddedCandidates + CANDIDATE_LOG_PATHS.map(::File))
+            .firstOrNull { it.isFile && it.canRead() }
+    }
 
     suspend fun readLatestLog(): Pair<File, String>? = withContext(Dispatchers.IO) {
         val file = findLogFile() ?: return@withContext null

@@ -53,16 +53,23 @@ import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
-fun LoginScreen(onLoginSuccess: () -> Unit, viewModel: LoginViewModel = koinViewModel()) {
+fun LoginScreen(
+    onLoginSuccess: () -> Unit,
+    onContinueLocal: () -> Unit = onLoginSuccess,
+    viewModel: LoginViewModel = koinViewModel()
+) {
     val authState by viewModel.authState.collectAsState()
     val username by viewModel.username.collectAsState()
     val password by viewModel.password.collectAsState()
     val twoFactorCode by viewModel.twoFactorCode.collectAsState()
+    val transportPref by com.sdvsync.ui.AppModePreferences.steamTransportPref.collectAsState()
+    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     var passwordVisible by remember { mutableStateOf(false) }
 
     LaunchedEffect(authState) {
         if (authState is AuthState.LoggedIn) {
+            com.sdvsync.ui.AppModePreferences.setLocalOnlyMode(context, false)
             onLoginSuccess()
         }
     }
@@ -131,6 +138,43 @@ fun LoginScreen(onLoginSuccess: () -> Unit, viewModel: LoginViewModel = koinView
 
                 when (val state = authState) {
                     is AuthState.Idle -> {
+                        StardewButton(
+                            onClick = {
+                                com.sdvsync.ui.AppModePreferences.setLocalOnlyMode(context, true)
+                                onContinueLocal()
+                            },
+                            variant = StardewButtonVariant.Gold,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("立即进入本地农场（免 Steam）")
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        StardewCard {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text(
+                                    text = "Steam 连接线路（连不上可切换）",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                @OptIn(ExperimentalLayoutApi::class)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    com.sdvsync.ui.SteamTransportPref.entries.forEach { pref ->
+                                        com.sdvsync.ui.components.StardewChip(
+                                            selected = transportPref == pref,
+                                            onClick = {
+                                                com.sdvsync.ui.AppModePreferences.setSteamTransportPref(context, pref)
+                                            },
+                                            label = pref.labelZh
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
                         LoginOptions(
                             username = username,
                             password = password,
@@ -144,20 +188,56 @@ fun LoginScreen(onLoginSuccess: () -> Unit, viewModel: LoginViewModel = koinView
                         )
                     }
 
-                    is AuthState.Connecting -> LoginProgress(
-                        messageRes = R.string.login_connecting,
-                        onCancel = viewModel::cancelLogin
-                    )
+                    is AuthState.Connecting -> {
+                        LoginProgress(
+                            messageRes = R.string.login_connecting,
+                            onCancel = viewModel::cancelLogin
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        StardewOutlinedButton(
+                            onClick = {
+                                com.sdvsync.ui.AppModePreferences.setLocalOnlyMode(context, true)
+                                onContinueLocal()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("暂不等待，先进入本地农场")
+                        }
+                    }
 
-                    is AuthState.Authenticating -> LoginProgress(
-                        messageRes = R.string.login_authenticating,
-                        onCancel = viewModel::cancelLogin
-                    )
+                    is AuthState.Authenticating -> {
+                        LoginProgress(
+                            messageRes = R.string.login_authenticating,
+                            onCancel = viewModel::cancelLogin
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        StardewOutlinedButton(
+                            onClick = {
+                                com.sdvsync.ui.AppModePreferences.setLocalOnlyMode(context, true)
+                                onContinueLocal()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("先进入本地农场")
+                        }
+                    }
 
-                    is AuthState.LoggingIn -> LoginProgress(
-                        messageRes = R.string.login_logging_in,
-                        onCancel = viewModel::cancelLogin
-                    )
+                    is AuthState.LoggingIn -> {
+                        LoginProgress(
+                            messageRes = R.string.login_logging_in,
+                            onCancel = viewModel::cancelLogin
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        StardewOutlinedButton(
+                            onClick = {
+                                com.sdvsync.ui.AppModePreferences.setLocalOnlyMode(context, true)
+                                onContinueLocal()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("先进入本地农场（后台继续连接）")
+                        }
+                    }
 
                     is AuthState.WaitingForQRScan -> {
                         QRLoginView(

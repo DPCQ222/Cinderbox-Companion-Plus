@@ -424,13 +424,64 @@ object StardewDictionary {
     )
 
     private val buildingTypesZh = mapOf(
+        "Farmhouse" to "农舍",
+        "FarmHouse" to "农舍",
+        "Greenhouse" to "温室",
+        "Cellar" to "地窖",
+        "Shed" to "大棚",
+        "Big Shed" to "大屋",
         "Coop" to "鸡舍",
         "Big Coop" to "大鸡舍",
         "Deluxe Coop" to "高级鸡舍",
         "Barn" to "畜棚",
         "Big Barn" to "大畜棚",
         "Deluxe Barn" to "高级畜棚",
-        "Slime Hutch" to "史莱姆屋"
+        "Slime Hutch" to "史莱姆屋",
+        "Silo" to "筒仓",
+        "Well" to "水井",
+        "Mill" to "磨坊",
+        "Stable" to "马厩",
+        "Fish Pond" to "鱼塘",
+        "Shipping Bin" to "出货箱",
+        "Pet Bowl" to "宠物碗",
+        "Junimo Hut" to "祝尼魔屋",
+        "Earth Obelisk" to "土之尖塔",
+        "Water Obelisk" to "水之尖塔",
+        "Desert Obelisk" to "沙漠尖塔",
+        "Island Obelisk" to "姜岛尖塔",
+        "Gold Clock" to "黄金时钟",
+        "Cabin" to "联机小屋",
+        "Stone Cabin" to "石小屋",
+        "Plank Cabin" to "木小屋",
+        "Log Cabin" to "圆木小屋"
+    )
+
+    private val extraMachineNamesZh = mapOf(
+        "Slime Egg-Press" to "史莱姆压蛋器",
+        "Wood Chipper" to "碎木机",
+        "Ostrich Incubator" to "鸵鸟孵化器",
+        "Incubator" to "孵化器",
+        "Coffee Maker" to "咖啡机"
+    )
+
+    private val locationNamesZh = mapOf(
+        "Farm" to "农场室外",
+        "Greenhouse" to "温室",
+        "Cellar" to "农舍地窖",
+        "FarmHouse" to "农舍",
+        "Forest" to "煤矿森林",
+        "Town" to "鹈鹕镇",
+        "Mountain" to "山区",
+        "BusStop" to "巴士站",
+        "Backwoods" to "深山小径",
+        "Beach" to "海滩",
+        "Desert" to "沙漠",
+        "Railroad" to "铁路",
+        "Woods" to "秘密森林",
+        "Mine" to "矿井入口",
+        "IslandWest" to "姜岛西部农场",
+        "IslandSouth" to "姜岛南部",
+        "IslandNorth" to "姜岛北部"
     )
 
     private val recipeNamesZh = mapOf(
@@ -666,8 +717,64 @@ object StardewDictionary {
     fun animalType(rawType: String, isChinese: Boolean = isChineseLocale()): String =
         if (isChinese) animalTypesZh[rawType] ?: rawType else rawType
 
-    fun buildingType(rawBuilding: String, isChinese: Boolean = isChineseLocale()): String =
-        if (isChinese) buildingTypesZh[rawBuilding] ?: rawBuilding else rawBuilding
+    fun buildingType(rawBuilding: String, isChinese: Boolean = isChineseLocale()): String = if (isChinese) {
+        buildingTypesZh[rawBuilding]
+            ?: buildingTypesZh.entries.firstOrNull { it.key.equals(rawBuilding, ignoreCase = true) }?.value
+            ?: rawBuilding
+    } else {
+        rawBuilding
+    }
+
+    fun machineName(rawName: String, isChinese: Boolean = isChineseLocale()): String {
+        if (!isChinese) return rawName
+        return extraMachineNamesZh[rawName]
+            ?: recipeNamesZh[rawName]
+            ?: StardewRecipeCatalog.localizedName(rawName, true)
+            ?: rawName
+    }
+
+    fun locationDisplayName(rawName: String, kind: LocationKind, isChinese: Boolean = isChineseLocale()): String {
+        if (!isChinese) return rawName.ifBlank { kind.nameEn }
+        return buildingTypesZh[rawName]
+            ?: locationNamesZh[rawName]
+            ?: locationNamesZh.entries.firstOrNull { it.key.equals(rawName, ignoreCase = true) }?.value
+            ?: kind.nameZh.takeIf { kind != LocationKind.OTHER }
+            ?: rawName
+    }
+
+    fun buildingShortLabel(
+        buildingType: String,
+        duplicateIndex: Int? = null,
+        isChinese: Boolean = isChineseLocale()
+    ): String {
+        val base = buildingType(buildingType, isChinese)
+        return if (duplicateIndex != null) "$base#$duplicateIndex" else base
+    }
+
+    /**
+     * Converts Stardew in-game remaining minutes (1 full day = 1600m overnight / 1440m clock;
+     * Stardew machines count 1600m per day across sleep, so 1600m ≈ 1 game day).
+     */
+    fun formatInGameMinutes(minutes: Int, isChinese: Boolean = isChineseLocale()): String {
+        if (minutes <= 0) return if (isChinese) "即将就绪" else "Ready soon"
+        val days = minutes / 1600
+        val remHours = ((minutes % 1600) + 30) / 60
+        return if (isChinese) {
+            when {
+                days > 0 && remHours > 0 -> "约 ${days}天${remHours}小时 (${minutes}m)"
+                days > 0 -> "约 ${days}天 (${minutes}m)"
+                remHours > 0 -> "约 ${remHours}小时 (${minutes}m)"
+                else -> "游戏内 ${minutes}m"
+            }
+        } else {
+            when {
+                days > 0 && remHours > 0 -> "~${days}d ${remHours}h (${minutes}m)"
+                days > 0 -> "~${days}d (${minutes}m)"
+                remHours > 0 -> "~${remHours}h (${minutes}m)"
+                else -> "${minutes}m in-game"
+            }
+        }
+    }
 
     fun recipeName(rawName: String, isChinese: Boolean = isChineseLocale()): String =
         StardewRecipeCatalog.localizedName(rawName, isChinese)

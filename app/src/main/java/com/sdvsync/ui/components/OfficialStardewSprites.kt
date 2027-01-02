@@ -39,7 +39,8 @@ fun OfficialFarmerSprite(
     width: Dp = 48.dp,
     height: Dp = 72.dp
 ) {
-    val officialBitmap = produceState<ImageBitmap?>(initialValue = null, key1 = appearance) {
+    val cached = OfficialGameAssets.getCachedFarmerSprite(appearance)
+    val officialBitmap = cached ?: produceState<ImageBitmap?>(initialValue = null, key1 = appearance) {
         value = withContext(Dispatchers.IO) {
             OfficialGameAssets.loadFarmerSprite(appearance)
         }
@@ -116,7 +117,8 @@ fun OfficialJunimoSprite(season: StardewSeason, size: Dp = 36.dp, modifier: Modi
  */
 @Composable
 fun OfficialGoldCoinIcon(size: Dp = 15.dp, modifier: Modifier = Modifier) {
-    val bitmap = produceState<ImageBitmap?>(initialValue = null) {
+    val cached = OfficialGameAssets.getCachedGoldCoin()
+    val bitmap = cached ?: produceState<ImageBitmap?>(initialValue = null) {
         value = withContext(Dispatchers.IO) { OfficialGameAssets.loadGoldCoinIcon() }
     }.value
 
@@ -165,7 +167,8 @@ fun OfficialGoldCoinIcon(size: Dp = 15.dp, modifier: Modifier = Modifier) {
  */
 @Composable
 fun OfficialClockIcon(size: Dp = 15.dp, modifier: Modifier = Modifier) {
-    val bitmap = produceState<ImageBitmap?>(initialValue = null) {
+    val cached = OfficialGameAssets.getCachedClock()
+    val bitmap = cached ?: produceState<ImageBitmap?>(initialValue = null) {
         value = withContext(Dispatchers.IO) { OfficialGameAssets.loadClockIcon() }
     }.value
 
@@ -199,9 +202,12 @@ fun OfficialItemSprite(
     silhouette: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val bitmap = produceState<ImageBitmap?>(initialValue = null, key1 = itemId) {
-        value = withContext(Dispatchers.IO) { OfficialGameAssets.loadItemSprite(itemId) }
-    }.value ?: return
+    val cached = OfficialGameAssets.getCachedItemSprite(itemId)
+    val bitmap = (
+        cached ?: produceState<ImageBitmap?>(initialValue = null, key1 = itemId) {
+            value = withContext(Dispatchers.IO) { OfficialGameAssets.loadItemSprite(itemId) }
+        }.value
+        ) ?: return
 
     Image(
         bitmap = bitmap,
@@ -222,15 +228,22 @@ fun OfficialItemSprite(
 @Composable
 fun OfficialRecipeSprite(recipeName: String, size: Dp = 26.dp, dimmed: Boolean = false, modifier: Modifier = Modifier) {
     val spec = com.sdvsync.saves.StardewRecipeCatalog.iconFor(recipeName) ?: return
-    val bitmap = produceState<ImageBitmap?>(initialValue = null, key1 = spec) {
-        value = withContext(Dispatchers.IO) {
-            if (spec.isCraftable) {
-                OfficialGameAssets.loadCraftableSprite(spec.spriteIndex)
-            } else {
-                OfficialGameAssets.loadItemSprite(spec.spriteIndex.toString())
+    val cached = if (spec.isCraftable) {
+        OfficialGameAssets.getCachedCraftableSprite(spec.spriteIndex)
+    } else {
+        OfficialGameAssets.getCachedItemSprite(spec.spriteIndex.toString())
+    }
+    val bitmap = (
+        cached ?: produceState<ImageBitmap?>(initialValue = null, key1 = spec) {
+            value = withContext(Dispatchers.IO) {
+                if (spec.isCraftable) {
+                    OfficialGameAssets.loadCraftableSprite(spec.spriteIndex)
+                } else {
+                    OfficialGameAssets.loadItemSprite(spec.spriteIndex.toString())
+                }
             }
-        }
-    }.value ?: return
+        }.value
+        ) ?: return
 
     Image(
         bitmap = bitmap,
@@ -248,9 +261,12 @@ fun OfficialRecipeSprite(recipeName: String, size: Dp = 26.dp, dimmed: Boolean =
  */
 @Composable
 fun OfficialAnimalSprite(animalType: String, size: Dp = 40.dp, modifier: Modifier = Modifier) {
-    val bitmap = produceState<ImageBitmap?>(initialValue = null, key1 = animalType) {
-        value = withContext(Dispatchers.IO) { OfficialGameAssets.loadAnimalSprite(animalType) }
-    }.value ?: return
+    val cached = OfficialGameAssets.getCachedAnimalSprite(animalType)
+    val bitmap = (
+        cached ?: produceState<ImageBitmap?>(initialValue = null, key1 = animalType) {
+            value = withContext(Dispatchers.IO) { OfficialGameAssets.loadAnimalSprite(animalType) }
+        }.value
+        ) ?: return
 
     Image(
         bitmap = bitmap,
@@ -267,9 +283,12 @@ fun OfficialAnimalSprite(animalType: String, size: Dp = 40.dp, modifier: Modifie
  */
 @Composable
 fun OfficialNpcPortrait(npcName: String, size: Dp = 46.dp, modifier: Modifier = Modifier) {
-    val bitmap = produceState<ImageBitmap?>(initialValue = null, key1 = npcName) {
-        value = withContext(Dispatchers.IO) { OfficialGameAssets.loadNpcPortrait(npcName) }
-    }.value ?: return
+    val cached = OfficialGameAssets.getCachedNpcPortrait(npcName)
+    val bitmap = (
+        cached ?: produceState<ImageBitmap?>(initialValue = null, key1 = npcName) {
+            value = withContext(Dispatchers.IO) { OfficialGameAssets.loadNpcPortrait(npcName) }
+        }.value
+        ) ?: return
 
     Box(
         modifier = modifier

@@ -82,15 +82,82 @@ class DashboardViewModel(
             )
 
             try {
+                // Always read local saves first so local-only users and slow-network users see saves immediately
+                val initialLocalSaves = runCatching { saveFileManager.listLocalSaves() }.getOrDefault(emptyList())
+                initialLocalSaves.forEach { local ->
+                    val existing = com.sdvsync.saves.SaveDiffCache.get(local.folderName)
+                    com.sdvsync.saves.SaveDiffCache.put(local.folderName, existing?.first, local.metadata)
+                }
+
+                val isLocalOnly = com.sdvsync.ui.AppModePreferences.localOnlyMode.value || !sessionStore.hasSession()
+                if (isLocalOnly) {
+                    val localEntries = initialLocalSaves.map { local ->
+                        SaveEntry(
+                            folderName = local.folderName,
+                            cloudMeta = null,
+                            localMeta = local.metadata,
+                            syncDirection = SyncDirection.PUSH,
+                            statusMessage = "本地存档 · 免 Steam 直接游玩",
+                            hasCloud = false,
+                            hasLocal = true
+                        )
+                    }.sortedByDescending { it.localMeta?.daysPlayed ?: 0 }
+                    _state.value = _state.value.copy(
+                        saves = localEntries,
+                        isLoading = false,
+                        isRefreshing = false,
+                        error = null,
+                        isStagingMode = saveFileManager.isStaging
+                    )
+                    return@launch
+                }
+
+                // Publish local saves immediately while Steam Cloud syncs in background
+                if (initialLocalSaves.isNotEmpty() && _state.value.saves.isEmpty()) {
+                    val prelim = initialLocalSaves.map { local ->
+                        SaveEntry(
+                            folderName = local.folderName,
+                            cloudMeta = null,
+                            localMeta = local.metadata,
+                            syncDirection = SyncDirection.PUSH,
+                            statusMessage = "正在连接 Steam 云端…",
+                            hasCloud = false,
+                            hasLocal = true
+                        )
+                    }.sortedByDescending { it.localMeta?.daysPlayed ?: 0 }
+                    _state.value = _state.value.copy(
+                        saves = prelim,
+                        isLoading = false,
+                        isRefreshing = true
+                    )
+                }
+
                 if (!ensureSteamReady()) {
+                    if (initialLocalSaves.isNotEmpty()) {
+                        val offlineEntries = initialLocalSaves.map { local ->
+                            SaveEntry(
+                                folderName = local.folderName,
+                                cloudMeta = null,
+                                localMeta = local.metadata,
+                                syncDirection = SyncDirection.PUSH,
+                                statusMessage = "Steam 暂未连接 · 当前展示本地存档（下拉重试）",
+                                hasCloud = false,
+                                hasLocal = true
+                            )
+                        }.sortedByDescending { it.localMeta?.daysPlayed ?: 0 }
+                        _state.value = _state.value.copy(
+                            saves = offlineEntries,
+                            isLoading = false,
+                            isRefreshing = false,
+                            error = null,
+                            isStagingMode = saveFileManager.isStaging
+                        )
+                        return@launch
+                    }
                     _state.value = _state.value.copy(
                         isLoading = false,
                         isRefreshing = false,
-                        error = if (sessionStore.hasSession()) {
-                            context.getString(R.string.error_steam_connection)
-                        } else {
-                            context.getString(R.string.error_not_connected)
-                        }
+                        error = context.getString(R.string.error_steam_connection)
                     )
                     return@launch
                 }
@@ -137,6 +204,7 @@ class DashboardViewModel(
                     val localMeta = localMap[folderName]?.metadata
 
                     val comparison = conflictResolver.compare(cloudMeta, localMeta)
+                    com.sdvsync.saves.SaveDiffCache.put(folderName, cloudMeta, localMeta)
 
                     SaveEntry(
                         folderName = folderName,

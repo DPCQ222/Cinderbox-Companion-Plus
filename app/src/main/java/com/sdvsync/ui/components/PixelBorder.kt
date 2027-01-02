@@ -2,7 +2,7 @@ package com.sdvsync.ui.components
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -12,12 +12,8 @@ import androidx.compose.ui.unit.dp
 import com.sdvsync.ui.theme.SdvSyncThemeExtras
 
 /**
- * Draws Stardew Valley's iconic Cursors.xnb carved wooden menu box border:
- * - Outer deep reddish-brown outline (#5B2B29) with rounded pixel corner notches
- * - Sculpted mahogany/orange-chestnut wood bevel (#DC7B05 / #F7BA70 / #B14E05 / #853605)
- * - Carved wooden corner scroll curls at all 4 corners
- * - Classic Stardew inner parchment shadow (#E5A95E) along top & left edges
- * - Crisp pixel drop shadow so floating menu cards pop over the scenic valley backdrop
+ * Draws Stardew Valley's iconic Cursors.xnb carved wooden menu box border using drawWithCache
+ * so geometry stays cached across scroll frames.
  */
 @Composable
 fun Modifier.pixelBorder(pixelSize: Dp = 2.dp): Modifier {
@@ -31,102 +27,109 @@ fun Modifier.pixelBorder(pixelSize: Dp = 2.dp): Modifier {
     val dropShadow = Color.Black.copy(alpha = if (colors.isDark) 0.50f else 0.28f)
     val px = with(LocalDensity.current) { pixelSize.toPx() }
 
-    return this.drawBehind {
+    return this.drawWithCache {
         val w = size.width
         val h = size.height
+        val px2 = 2 * px
+        val px3 = 3 * px
+        val px4 = 4 * px
+        val px5 = 5 * px
+        val pxSize = Size(px, px)
 
-        fun pixel(x: Float, y: Float, color: Color) {
-            drawRect(color, Offset(x, y), Size(px, px))
+        onDrawBehind {
+            fun pixel(x: Float, y: Float, color: Color) {
+                drawRect(color, Offset(x, y), pxSize)
+            }
+
+            fun hLine(x1: Float, x2: Float, y: Float, color: Color) {
+                if (x2 > x1) drawRect(color, Offset(x1, y), Size(x2 - x1, px))
+            }
+
+            fun vLine(x: Float, y1: Float, y2: Float, color: Color) {
+                if (y2 > y1) drawRect(color, Offset(x, y1), Size(px, y2 - y1))
+            }
+
+            // Outer pixel drop shadow
+            hLine(px2, w, h, dropShadow)
+            hLine(px3, w + px, h + px, dropShadow)
+            vLine(w, px2, h + px, dropShadow)
+            vLine(w + px, px3, h + px2, dropShadow)
+
+            // Layer 1: Outer dark outline (notched pixel corners)
+            hLine(px2, w - px2, 0f, dark)
+            hLine(px2, w - px2, h - px, dark)
+            vLine(0f, px2, h - px2, dark)
+            vLine(w - px, px2, h - px2, dark)
+            pixel(px, px, dark)
+            pixel(w - px2, px, dark)
+            pixel(px, h - px2, dark)
+            pixel(w - px2, h - px2, dark)
+
+            // Layer 2: Warm chestnut-orange outer wood band
+            hLine(px2, w - px2, px, mid)
+            vLine(px, px2, h - px2, mid)
+            hLine(px2, w - px2, h - px2, shadow)
+            vLine(w - px2, px2, h - px2, shadow)
+
+            // Layer 3: Bright top/left wooden highlight & rich bottom/right plank bevel
+            hLine(px2, w - px2, px2, highlight)
+            vLine(px2, px2, h - px2, highlight)
+            hLine(px2, w - px2, h - px3, plank)
+            vLine(w - px3, px2, h - px2, plank)
+
+            // Layer 4: Inner dark wood rim separating frame from parchment
+            hLine(px3, w - px3, px3, dark)
+            hLine(px3, w - px3, h - px4, dark)
+            vLine(px3, px3, h - px3, dark)
+            vLine(w - px4, px3, h - px3, dark)
+
+            // Inner parchment recessed shadow along top & left
+            hLine(px4, w - px4, px4, innerShadow)
+            vLine(px4, px4, h - px4, innerShadow)
+
+            // Carved wooden corner scroll ornaments
+            pixel(px2, px2, highlight)
+            pixel(px4, px4, dark)
+            pixel(px3, px2, mid)
+            pixel(px2, px3, mid)
+            pixel(w - px3, px2, mid)
+            pixel(w - px5, px4, dark)
+            pixel(px2, h - px3, mid)
+            pixel(px4, h - px5, dark)
+            pixel(w - px3, h - px3, shadow)
+            pixel(w - px5, h - px5, dark)
         }
-
-        fun hLine(x1: Float, x2: Float, y: Float, color: Color) {
-            if (x2 > x1) drawRect(color, Offset(x1, y), Size(x2 - x1, px))
-        }
-
-        fun vLine(x: Float, y1: Float, y2: Float, color: Color) {
-            if (y2 > y1) drawRect(color, Offset(x, y1), Size(px, y2 - y1))
-        }
-
-        // Outer pixel drop shadow (gives authentic floating dialogue-box depth over scenery)
-        hLine(2 * px, w, h, dropShadow)
-        hLine(3 * px, w + px, h + px, dropShadow)
-        vLine(w, 2 * px, h + px, dropShadow)
-        vLine(w + px, 3 * px, h + 2 * px, dropShadow)
-
-        // Layer 1: Outer #5B2B29 dark outline (double-notched pixel corners)
-        hLine(2 * px, w - 2 * px, 0f, dark)
-        hLine(2 * px, w - 2 * px, h - px, dark)
-        vLine(0f, 2 * px, h - 2 * px, dark)
-        vLine(w - px, 2 * px, h - 2 * px, dark)
-        // Corner bevel bridge pixels
-        pixel(px, px, dark)
-        pixel(w - 2 * px, px, dark)
-        pixel(px, h - 2 * px, dark)
-        pixel(w - 2 * px, h - 2 * px, dark)
-
-        // Layer 2: Warm chestnut-orange outer wood band
-        hLine(2 * px, w - 2 * px, px, mid)
-        vLine(px, 2 * px, h - 2 * px, mid)
-        hLine(2 * px, w - 2 * px, h - 2 * px, shadow)
-        vLine(w - 2 * px, 2 * px, h - 2 * px, shadow)
-
-        // Layer 3: Bright top/left wooden highlight & rich bottom/right plank bevel
-        hLine(2 * px, w - 2 * px, 2 * px, highlight)
-        vLine(2 * px, 2 * px, h - 2 * px, highlight)
-        hLine(2 * px, w - 2 * px, h - 3 * px, plank)
-        vLine(w - 3 * px, 2 * px, h - 2 * px, plank)
-
-        // Layer 4: Inner dark wood rim separating frame from parchment
-        hLine(3 * px, w - 3 * px, 3 * px, dark)
-        hLine(3 * px, w - 3 * px, h - 4 * px, dark)
-        vLine(3 * px, 3 * px, h - 3 * px, dark)
-        vLine(w - 4 * px, 3 * px, h - 3 * px, dark)
-
-        // Inner parchment recessed shadow along top & left (signature Stardew dialogue box depth!)
-        hLine(4 * px, w - 4 * px, 4 * px, innerShadow)
-        vLine(4 * px, 4 * px, h - 4 * px, innerShadow)
-
-        // Carved wooden corner scroll ornaments (4 corners)
-        // Top-left scroll
-        pixel(2 * px, 2 * px, highlight)
-        pixel(4 * px, 4 * px, dark)
-        pixel(3 * px, 2 * px, mid)
-        pixel(2 * px, 3 * px, mid)
-        // Top-right scroll
-        pixel(w - 3 * px, 2 * px, mid)
-        pixel(w - 5 * px, 4 * px, dark)
-        // Bottom-left scroll
-        pixel(2 * px, h - 3 * px, mid)
-        pixel(4 * px, h - 5 * px, dark)
-        // Bottom-right scroll
-        pixel(w - 3 * px, h - 3 * px, shadow)
-        pixel(w - 5 * px, h - 5 * px, dark)
     }
 }
 
 /**
- * Draws a subtle parchment fiber texture inside cards.
+ * Draws a subtle parchment fiber texture inside cards using drawWithCache and a capped,
+ * precomputed dot array so LazyColumn scrolling incurs minimal GPU draw overhead.
  */
 @Composable
 fun Modifier.parchmentGrain(): Modifier {
     val colors = SdvSyncThemeExtras.colors
-    val darkDot = if (colors.isDark) Color(0x16000000) else Color(0x14853605)
-    val lightDot = if (colors.isDark) Color(0x0DFFE8B8) else Color(0x26FFF9E6)
+    val darkDot = if (colors.isDark) Color(0x14000000) else Color(0x13853605)
+    val lightDot = if (colors.isDark) Color(0x0CFFE8B8) else Color(0x22FFF9E6)
 
-    return this.drawBehind {
-        val step = 16.dp.toPx()
+    return this.drawWithCache {
         val px = 2.dp.toPx()
+        val dotSize = Size(px, px)
+        val step = 36.dp.toPx()
+        val darkOffsets = mutableListOf<Offset>()
+        val lightOffsets = mutableListOf<Offset>()
+
         var row = 0
-        var y = step * 0.5f
-        while (y < size.height - px) {
+        var y = step * 0.45f
+        while (y < size.height - px && darkOffsets.size + lightOffsets.size < 36) {
             var col = 0
-            var x = if (row % 2 == 0) step * 0.35f else step * 0.85f
-            while (x < size.width - px) {
+            var x = if (row % 2 == 0) step * 0.35f else step * 0.80f
+            while (x < size.width - px && darkOffsets.size + lightOffsets.size < 36) {
                 val hash = (row * 31 + col * 17) and 7
                 if (hash == 0 || hash == 3) {
-                    drawRect(darkDot, Offset(x, y), Size(px, px))
+                    darkOffsets.add(Offset(x, y))
                 } else if (hash == 5) {
-                    drawRect(lightDot, Offset(x, y), Size(px, px))
+                    lightOffsets.add(Offset(x, y))
                 }
                 x += step
                 col++
@@ -134,11 +137,23 @@ fun Modifier.parchmentGrain(): Modifier {
             y += step
             row++
         }
+
+        val darkArray = darkOffsets.toTypedArray()
+        val lightArray = lightOffsets.toTypedArray()
+
+        onDrawBehind {
+            for (i in darkArray.indices) {
+                drawRect(darkDot, darkArray[i], dotSize)
+            }
+            for (i in lightArray.indices) {
+                drawRect(lightDot, lightArray[i], dotSize)
+            }
+        }
     }
 }
 
 /**
- * Thinner 2-layer pixel border for compact Stardew slots, chips, and inputs.
+ * Thinner 2-layer pixel border for compact Stardew slots, chips, and inputs (cached via drawWithCache).
  */
 @Composable
 fun Modifier.pixelBorderThin(pixelSize: Dp = 2.dp): Modifier {
@@ -148,28 +163,29 @@ fun Modifier.pixelBorderThin(pixelSize: Dp = 2.dp): Modifier {
     val highlight = colors.pixelBorderHighlight
     val px = with(LocalDensity.current) { pixelSize.toPx() }
 
-    return this.drawBehind {
+    return this.drawWithCache {
         val w = size.width
         val h = size.height
+        val px2 = 2 * px
 
-        fun hLine(x1: Float, x2: Float, y: Float, color: Color) {
-            if (x2 > x1) drawRect(color, Offset(x1, y), Size(x2 - x1, px))
+        onDrawBehind {
+            fun hLine(x1: Float, x2: Float, y: Float, color: Color) {
+                if (x2 > x1) drawRect(color, Offset(x1, y), Size(x2 - x1, px))
+            }
+
+            fun vLine(x: Float, y1: Float, y2: Float, color: Color) {
+                if (y2 > y1) drawRect(color, Offset(x, y1), Size(px, y2 - y1))
+            }
+
+            hLine(px, w - px, 0f, dark)
+            hLine(px, w - px, h - px, dark)
+            vLine(0f, px, h - px, dark)
+            vLine(w - px, px, h - px, dark)
+
+            hLine(px, w - px, px, highlight)
+            hLine(px, w - px, h - px2, plank)
+            vLine(px, px2, h - px2, highlight)
+            vLine(w - px2, px2, h - px2, plank)
         }
-
-        fun vLine(x: Float, y1: Float, y2: Float, color: Color) {
-            if (y2 > y1) drawRect(color, Offset(x, y1), Size(px, y2 - y1))
-        }
-
-        // Outer dark edge
-        hLine(px, w - px, 0f, dark)
-        hLine(px, w - px, h - px, dark)
-        vLine(0f, px, h - px, dark)
-        vLine(w - px, px, h - px, dark)
-
-        // Inner wooden bevel
-        hLine(px, w - px, px, highlight)
-        hLine(px, w - px, h - 2 * px, plank)
-        vLine(px, 2 * px, h - 2 * px, highlight)
-        vLine(w - 2 * px, 2 * px, h - 2 * px, plank)
     }
 }

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -40,10 +41,12 @@ import com.sdvsync.ui.components.StoragePermissionDialog
 import com.sdvsync.ui.viewmodels.CinderboxMigrationViewModel
 import com.sdvsync.ui.viewmodels.SettingsViewModel
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
 private fun strategyDisplayName(name: String): String = when (name.lowercase()) {
+    "embedded smapi storage" -> "工坊内置存储（免权限）"
     "root" -> stringResource(R.string.settings_file_access_root)
     "shizuku" -> stringResource(R.string.settings_file_access_shizuku)
     "all files" -> stringResource(R.string.settings_file_access_all_files)
@@ -144,291 +147,40 @@ fun SettingsScreen(
             )
         }
     ) { padding ->
-        Column(
+        com.sdvsync.ui.components.StardewResponsiveContainer(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp)
         ) {
-            // Language
-            SectionHeader(stringResource(R.string.settings_language_title))
-            Spacer(Modifier.height(8.dp))
-            StardewCard {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
-                        stringResource(R.string.settings_language_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        val options = listOf(
-                            AppLanguage.SYSTEM to stringResource(R.string.settings_language_system),
-                            AppLanguage.ZH_CN to stringResource(R.string.settings_language_zh_cn),
-                            AppLanguage.EN to stringResource(R.string.settings_language_en)
-                        )
-                        options.forEach { (lang, label) ->
-                            com.sdvsync.ui.components.StardewChip(
-                                selected = state.appLanguage == lang,
-                                onClick = {
-                                    if (state.appLanguage != lang) {
-                                        viewModel.setAppLanguage(lang)
-                                        (context as? Activity)?.recreate()
-                                    }
-                                },
-                                label = label
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        stringResource(R.string.settings_theme_title),
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        val themeOptions = listOf(
-                            com.sdvsync.ui.theme.AppThemeMode.SYSTEM to
-                                stringResource(R.string.settings_theme_system),
-                            com.sdvsync.ui.theme.AppThemeMode.LIGHT to
-                                stringResource(R.string.settings_theme_light),
-                            com.sdvsync.ui.theme.AppThemeMode.DARK to
-                                stringResource(R.string.settings_theme_dark)
-                        )
-                        themeOptions.forEach { (mode, label) ->
-                            com.sdvsync.ui.components.StardewChip(
-                                selected = state.themeMode == mode,
-                                onClick = { viewModel.setThemeMode(mode) },
-                                label = label
-                            )
-                        }
-                    }
-                }
-            }
-
-            SettingsSectionGap()
-
-            // Game mode
-            SectionHeader(stringResource(R.string.settings_game_mode_title))
-            Spacer(Modifier.height(8.dp))
-            StardewCard {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            stringResource(R.string.settings_cinderbox_mode),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Text(
-                            if (state.cinderboxMode) {
-                                stringResource(R.string.settings_cinderbox_mode_desc)
-                            } else {
-                                stringResource(R.string.settings_cinderbox_mode_off_desc)
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    com.sdvsync.ui.components.StardewSwitch(
-                        checked = state.cinderboxMode,
-                        onCheckedChange = { viewModel.toggleCinderboxMode(it) }
-                    )
-                }
-            }
-
-            if (state.cinderboxMode && state.hasLegacyCinderboxFiles) {
-                Spacer(Modifier.height(12.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = com.sdvsync.ui.components.stardewHorizontalPadding(), vertical = 16.dp)
+            ) {
+                // Sound Effects (in-game menu feel, no BGM)
+                val sfxEnabled by com.sdvsync.ui.audio.StardewSoundManager.enabled.collectAsState()
+                val isZh = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "zh"
+                SectionHeader(if (isZh) "星露谷交互音效" else "Stardew UI Sound Effects")
+                Spacer(Modifier.height(8.dp))
                 StardewCard {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            stringResource(R.string.cinderbox_migrate_settings_title),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            stringResource(R.string.cinderbox_migrate_settings_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        StardewButton(
-                            onClick = migrationViewModel::showPrompt,
-                            variant = StardewButtonVariant.Gold,
-                            enabled = !migrationState.isMigrating
-                        ) {
-                            Text(
-                                if (migrationState.isMigrating) {
-                                    stringResource(R.string.cinderbox_migrate_running)
-                                } else {
-                                    stringResource(R.string.cinderbox_migrate_move)
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-
-            SettingsSectionGap()
-
-            // File access mode
-            SectionHeader(stringResource(R.string.settings_file_access))
-            Spacer(Modifier.height(8.dp))
-            StardewCard {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    val currentModeDisplay = strategyDisplayName(state.fileAccessMode)
-                    val availableModesDisplay = state.availableModes.map { strategyDisplayName(it) }
-                    Text(
-                        stringResource(R.string.settings_file_access_current, currentModeDisplay),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Text(
-                        stringResource(
-                            R.string.settings_file_access_available,
-                            availableModesDisplay.joinToString(", ")
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        stringResource(R.string.settings_file_access_choose),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        com.sdvsync.ui.components.StardewChip(
-                            selected = state.preferredStrategy == null,
-                            onClick = { viewModel.setFileAccessMode(null) },
-                            label = stringResource(R.string.settings_file_access_auto)
-                        )
-                        state.availableModes.forEach { mode ->
-                            com.sdvsync.ui.components.StardewChip(
-                                selected = state.preferredStrategy.equals(mode, ignoreCase = true),
-                                onClick = { viewModel.setFileAccessMode(mode) },
-                                label = strategyDisplayName(mode)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Shizuku status
-            if (!state.hasRoot) {
-                Spacer(Modifier.height(12.dp))
-                ShizukuStatusSection(
-                    installed = state.shizukuInstalled,
-                    running = state.shizukuRunning,
-                    permissionGranted = state.shizukuPermissionGranted,
-                    onRequestPermission = { viewModel.requestShizukuPermission() },
-                    onBindService = { viewModel.bindShizukuService() }
-                )
-            }
-
-            // All Files Access
-            if (state.allFilesEligible && !state.hasRoot) {
-                Spacer(Modifier.height(12.dp))
-                AllFilesAccessSection(
-                    permissionGranted = state.allFilesPermissionGranted,
-                    accessWorking = state.allFilesAccessWorking,
-                    onGrantPermission = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                            val intent = Intent(
-                                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                "package:${context.packageName}".toUri()
-                            )
-                            allFilesLauncher.launch(intent)
-                        }
-                    }
-                )
-            }
-
-            // SAF
-            if (state.safEligible && !state.hasRoot) {
-                Spacer(Modifier.height(12.dp))
-                SAFAccessSection(
-                    configured = state.safConfigured,
-                    isStaging = state.safIsStaging,
-                    onSelectDirectory = { safLauncher.launch(null) },
-                    onRevoke = { viewModel.clearSafAccess() }
-                )
-            }
-
-            SettingsSectionGap()
-
-            // Backups
-            SectionHeader(stringResource(R.string.settings_backups_title))
-            Spacer(Modifier.height(8.dp))
-            StardewCard {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
-                        stringResource(R.string.settings_backups_description),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(12.dp))
-
-                    var sliderValue by remember(state.maxBackups) {
-                        mutableFloatStateOf(state.maxBackups.toFloat())
-                    }
-                    Text(
-                        stringResource(R.string.settings_backups_count, sliderValue.roundToInt()),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Slider(
-                        value = sliderValue,
-                        onValueChange = { sliderValue = it },
-                        onValueChangeFinished = {
-                            viewModel.setMaxBackups(sliderValue.roundToInt())
-                        },
-                        valueRange =
-                        SaveBackupManager.MIN_MAX_BACKUPS.toFloat()..SaveBackupManager.MAX_MAX_BACKUPS.toFloat(),
-                        steps = SaveBackupManager.MAX_MAX_BACKUPS - SaveBackupManager.MIN_MAX_BACKUPS - 1,
-                        colors = sliderColors
-                    )
-                }
-            }
-
-            SettingsSectionGap()
-
-            // Auto-sync (Manual vs Auto mode switch + extensible triggers)
-            SectionHeader(stringResource(R.string.settings_auto_sync_title))
-            Spacer(Modifier.height(8.dp))
-            StardewCard {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    val autoConfig = state.autoSyncConfig
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                stringResource(R.string.settings_auto_sync_mode_switch),
-                                style = MaterialTheme.typography.bodyMedium
+                                text = if (isZh) "木牌点击与同步音效" else "Wooden Click & Sync Chime",
+                                style = MaterialTheme.typography.titleSmall
                             )
                             Text(
-                                if (autoConfig.isEnabled) {
-                                    stringResource(R.string.settings_auto_sync_mode_auto_desc)
+                                text = if (isZh) {
+                                    "还原星露谷木牌点击、翻页与同步金币音效（跟随媒体音量，无背景音乐）"
                                 } else {
-                                    stringResource(R.string.settings_auto_sync_mode_manual_desc)
+                                    "Retro wooden clicks, tab flips & sync chime (media volume, no BGM)"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -436,15 +188,83 @@ fun SettingsScreen(
                         }
                         Spacer(Modifier.width(12.dp))
                         com.sdvsync.ui.components.StardewSwitch(
-                            checked = autoConfig.isEnabled,
-                            onCheckedChange = { viewModel.toggleAutoSync(it) }
+                            checked = sfxEnabled,
+                            onCheckedChange = { com.sdvsync.ui.audio.StardewSoundManager.setEnabled(it) }
                         )
                     }
+                }
+                Spacer(Modifier.height(8.dp))
+                val particlesEnabled by com.sdvsync.ui.components.SeasonalParticlesManager.enabled.collectAsState()
+                StardewCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (isZh) "四季动态像素粒子" else "Seasonal Pixel Particles",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                text = if (isZh) {
+                                    "春樱花 / 夏萤火虫 / 秋落叶 / 冬雪花（切后台自动暂停，关闭后零动画开销）"
+                                } else {
+                                    "Spring petals, summer fireflies, fall leaves & snow (auto-pauses in background)"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        com.sdvsync.ui.components.StardewSwitch(
+                            checked = particlesEnabled,
+                            onCheckedChange = { com.sdvsync.ui.components.SeasonalParticlesManager.setEnabled(it) }
+                        )
+                    }
+                }
+                SettingsSectionGap()
 
-                    if (autoConfig.isEnabled) {
+                // Language
+                SectionHeader(stringResource(R.string.settings_language_title))
+                Spacer(Modifier.height(8.dp))
+                StardewCard {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            stringResource(R.string.settings_language_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            val options = listOf(
+                                AppLanguage.SYSTEM to stringResource(R.string.settings_language_system),
+                                AppLanguage.ZH_CN to stringResource(R.string.settings_language_zh_cn),
+                                AppLanguage.EN to stringResource(R.string.settings_language_en)
+                            )
+                            options.forEach { (lang, label) ->
+                                com.sdvsync.ui.components.StardewChip(
+                                    selected = state.appLanguage == lang,
+                                    onClick = {
+                                        if (state.appLanguage != lang) {
+                                            viewModel.setAppLanguage(lang)
+                                            (context as? Activity)?.recreate()
+                                        }
+                                    },
+                                    label = label
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            stringResource(R.string.settings_auto_sync_trigger_label),
+                            stringResource(R.string.settings_theme_title),
                             style = MaterialTheme.typography.labelMedium
                         )
                         Spacer(Modifier.height(6.dp))
@@ -452,107 +272,366 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            com.sdvsync.ui.components.StardewChip(
-                                selected = autoConfig.triggerMode == AutoSyncTriggerMode.PERIODIC_BACKGROUND,
-                                onClick = {
-                                    viewModel.setAutoSyncTriggerMode(AutoSyncTriggerMode.PERIODIC_BACKGROUND)
-                                },
-                                label = stringResource(R.string.settings_auto_sync_trigger_periodic)
+                            val themeOptions = listOf(
+                                com.sdvsync.ui.theme.AppThemeMode.SYSTEM to
+                                    stringResource(R.string.settings_theme_system),
+                                com.sdvsync.ui.theme.AppThemeMode.LIGHT to
+                                    stringResource(R.string.settings_theme_light),
+                                com.sdvsync.ui.theme.AppThemeMode.DARK to
+                                    stringResource(R.string.settings_theme_dark)
                             )
-                            if (state.hasRoot) {
+                            themeOptions.forEach { (mode, label) ->
                                 com.sdvsync.ui.components.StardewChip(
-                                    selected = autoConfig.triggerMode == AutoSyncTriggerMode.ON_GAME_CLOSE_ROOT,
-                                    onClick = {
-                                        viewModel.setAutoSyncTriggerMode(AutoSyncTriggerMode.ON_GAME_CLOSE_ROOT)
-                                    },
-                                    label = stringResource(R.string.settings_auto_sync_trigger_root)
-                                )
-                            } else if (state.shizukuPermissionGranted) {
-                                com.sdvsync.ui.components.StardewChip(
-                                    selected = autoConfig.triggerMode == AutoSyncTriggerMode.ON_GAME_CLOSE_SHIZUKU,
-                                    onClick = {
-                                        viewModel.setAutoSyncTriggerMode(AutoSyncTriggerMode.ON_GAME_CLOSE_SHIZUKU)
-                                    },
-                                    label = stringResource(R.string.settings_auto_sync_trigger_shizuku)
-                                )
-                            }
-                        }
-
-                        if (state.localSaveNames.isNotEmpty()) {
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                stringResource(R.string.settings_auto_sync_whitelist_label),
-                                style = MaterialTheme.typography.labelMedium
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                com.sdvsync.ui.components.StardewChip(
-                                    selected = autoConfig.whitelistedSaves.isEmpty(),
-                                    onClick = { viewModel.clearAutoSyncWhitelist() },
-                                    label = stringResource(R.string.settings_auto_sync_whitelist_all)
-                                )
-                                state.localSaveNames.forEach { saveName ->
-                                    com.sdvsync.ui.components.StardewChip(
-                                        selected = saveName in autoConfig.whitelistedSaves,
-                                        onClick = { viewModel.toggleAutoSyncSaveWhitelist(saveName) },
-                                        label = saveName.substringBefore("_")
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            stringResource(R.string.settings_auto_sync_cloud_newer_note),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        if (autoConfig.triggerMode == AutoSyncTriggerMode.PERIODIC_BACKGROUND) {
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                stringResource(R.string.settings_auto_sync_interval_label),
-                                style = MaterialTheme.typography.labelMedium
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                AutoSyncConfig.SUPPORTED_INTERVALS_MINUTES.forEach { mins ->
-                                    com.sdvsync.ui.components.StardewChip(
-                                        selected = autoConfig.intervalMinutes == mins,
-                                        onClick = { viewModel.setAutoSyncIntervalMinutes(mins) },
-                                        label = stringResource(R.string.settings_auto_sync_interval_min, mins)
-                                    )
-                                }
-                            }
-
-                            Spacer(Modifier.height(12.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    stringResource(R.string.settings_auto_sync_wifi_only),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                com.sdvsync.ui.components.StardewSwitch(
-                                    checked = autoConfig.wifiOnly,
-                                    onCheckedChange = { viewModel.setAutoSyncWifiOnly(it) }
+                                    selected = state.themeMode == mode,
+                                    onClick = { viewModel.setThemeMode(mode) },
+                                    label = label
                                 )
                             }
                         }
                     }
+                }
 
-                    if (com.sdvsync.cinderbox.CinderboxLauncher.isInstalled(context)) {
+                SettingsSectionGap()
+
+                val isEmbeddedHost = com.sdvsync.runtime.JunimoHostBridge.isEmbeddedSmapiHost
+                val expertMode by com.sdvsync.ui.AppModePreferences.expertMode.collectAsState()
+                val useExternalInEmbedded by
+                    com.sdvsync.ui.AppModePreferences.useExternalStorageInEmbedded.collectAsState()
+                var showMigrationPermissionDialog by remember { mutableStateOf(false) }
+                var isImportingLegacy by remember { mutableStateOf(false) }
+                val importScope = rememberCoroutineScope()
+
+                // Standard vs Expert Mode switch
+                SectionHeader("使用模式")
+                Spacer(Modifier.height(8.dp))
+                StardewCard {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("专家模式", style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    if (expertMode) {
+                                        "已开启：显示高级存储/中转模式、Shizuku、CP 冲突分析与原始引擎诊断页。"
+                                    } else {
+                                        "当前为标准模式：自动使用免权限内置存储，界面简洁易上手。"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            com.sdvsync.ui.components.StardewSwitch(
+                                checked = expertMode,
+                                onCheckedChange = {
+                                    com.sdvsync.ui.AppModePreferences.setExpertMode(context, it)
+                                    viewModel.load()
+                                }
+                            )
+                        }
+                        if (isEmbeddedHost) {
+                            Spacer(Modifier.height(10.dp))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                "一键迁移旧 Cinderbox / 外部存档与模组",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                "只读复制旧目录中的存档与模组到工坊内置目录，不会修改或删除原文件。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            StardewOutlinedButton(
+                                onClick = {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                                        !com.sdvsync.fileaccess.AllFilesAccess.isPermissionGranted()
+                                    ) {
+                                        showMigrationPermissionDialog = true
+                                    } else {
+                                        isImportingLegacy = true
+                                        importScope.launch {
+                                            try {
+                                                val importer = com.sdvsync.runtime.LegacyCinderboxImporter
+                                                val summary = importer.importLegacySavesAndMods(context)
+                                                val msg = "迁移完成：导入 ${summary.importedSaves} 存档、" +
+                                                    "${summary.importedMods} 模组"
+                                                Toast.makeText(
+                                                    context,
+                                                    msg,
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                                com.sdvsync.cinderbox.CinderboxLayoutEvents.notifyChanged()
+                                            } catch (e: Exception) {
+                                                Toast.makeText(
+                                                    context,
+                                                    "迁移失败：${e.message ?: "未知错误"}",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            } finally {
+                                                isImportingLegacy = false
+                                            }
+                                        }
+                                    }
+                                },
+                                enabled = !isImportingLegacy,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (isImportingLegacy) "正在安全复制旧文件…" else "从旧 Cinderbox 目录一键导入")
+                            }
+                        }
+                    }
+                }
+
+                if (showMigrationPermissionDialog) {
+                    com.sdvsync.ui.components.StoragePermissionDialog(
+                        onPermissionResult = {
+                            showMigrationPermissionDialog = false
+                            if (com.sdvsync.fileaccess.AllFilesAccess.isPermissionGranted()) {
+                                Toast.makeText(context, "已授权存储权限，请再次点击一键导入", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        onDismiss = { showMigrationPermissionDialog = false }
+                    )
+                }
+
+                if (!isEmbeddedHost || expertMode) {
+                    SettingsSectionGap()
+
+                    if (isEmbeddedHost) {
+                        SectionHeader("高级存储路径（专家）")
+                        Spacer(Modifier.height(8.dp))
+                        StardewCard {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("改用外部存储 / 中转模式", style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        if (useExternalInEmbedded) {
+                                            "已启用外部路径：下方 Cinderbox / SAF 中转 / Shizuku 策略将真实生效。"
+                                        } else {
+                                            "默认关闭：直接读写工坊内置目录（免权限）。开启后可切换外部存储或中转模式。"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                com.sdvsync.ui.components.StardewSwitch(
+                                    checked = useExternalInEmbedded,
+                                    onCheckedChange = {
+                                        com.sdvsync.ui.AppModePreferences.setUseExternalStorageInEmbedded(context, it)
+                                        viewModel.load()
+                                    }
+                                )
+                            }
+                        }
+                        SettingsSectionGap()
+                    }
+
+                    // Game mode
+                    SectionHeader(stringResource(R.string.settings_game_mode_title))
+                    Spacer(Modifier.height(8.dp))
+                    StardewCard {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    stringResource(R.string.settings_cinderbox_mode),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Text(
+                                    if (state.cinderboxMode) {
+                                        stringResource(R.string.settings_cinderbox_mode_desc)
+                                    } else {
+                                        stringResource(R.string.settings_cinderbox_mode_off_desc)
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            com.sdvsync.ui.components.StardewSwitch(
+                                checked = state.cinderboxMode,
+                                onCheckedChange = { viewModel.toggleCinderboxMode(it) }
+                            )
+                        }
+                    }
+
+                    if (state.cinderboxMode && state.hasLegacyCinderboxFiles) {
                         Spacer(Modifier.height(12.dp))
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        StardewCard {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    stringResource(R.string.cinderbox_migrate_settings_title),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    stringResource(R.string.cinderbox_migrate_settings_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                StardewButton(
+                                    onClick = migrationViewModel::showPrompt,
+                                    variant = StardewButtonVariant.Gold,
+                                    enabled = !migrationState.isMigrating
+                                ) {
+                                    Text(
+                                        if (migrationState.isMigrating) {
+                                            stringResource(R.string.cinderbox_migrate_running)
+                                        } else {
+                                            stringResource(R.string.cinderbox_migrate_move)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    SettingsSectionGap()
+
+                    // File access mode
+                    SectionHeader(stringResource(R.string.settings_file_access))
+                    Spacer(Modifier.height(8.dp))
+                    StardewCard {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            val currentModeDisplay = strategyDisplayName(state.fileAccessMode)
+                            val availableModesDisplay = state.availableModes.map { strategyDisplayName(it) }
+                            Text(
+                                stringResource(R.string.settings_file_access_current, currentModeDisplay),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                stringResource(
+                                    R.string.settings_file_access_available,
+                                    availableModesDisplay.joinToString(", ")
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                stringResource(R.string.settings_file_access_choose),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                com.sdvsync.ui.components.StardewChip(
+                                    selected = state.preferredStrategy == null,
+                                    onClick = { viewModel.setFileAccessMode(null) },
+                                    label = stringResource(R.string.settings_file_access_auto)
+                                )
+                                state.availableModes.forEach { mode ->
+                                    com.sdvsync.ui.components.StardewChip(
+                                        selected = state.preferredStrategy.equals(mode, ignoreCase = true),
+                                        onClick = { viewModel.setFileAccessMode(mode) },
+                                        label = strategyDisplayName(mode)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Shizuku status
+                    if (!state.hasRoot) {
                         Spacer(Modifier.height(12.dp))
+                        ShizukuStatusSection(
+                            installed = state.shizukuInstalled,
+                            running = state.shizukuRunning,
+                            permissionGranted = state.shizukuPermissionGranted,
+                            onRequestPermission = { viewModel.requestShizukuPermission() },
+                            onBindService = { viewModel.bindShizukuService() }
+                        )
+                    }
+
+                    // All Files Access
+                    if (state.allFilesEligible && !state.hasRoot) {
+                        Spacer(Modifier.height(12.dp))
+                        AllFilesAccessSection(
+                            permissionGranted = state.allFilesPermissionGranted,
+                            accessWorking = state.allFilesAccessWorking,
+                            onGrantPermission = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                    val intent = Intent(
+                                        Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                        "package:${context.packageName}".toUri()
+                                    )
+                                    allFilesLauncher.launch(intent)
+                                }
+                            }
+                        )
+                    }
+
+                    // SAF
+                    if (state.safEligible && !state.hasRoot) {
+                        Spacer(Modifier.height(12.dp))
+                        SAFAccessSection(
+                            configured = state.safConfigured,
+                            isStaging = state.safIsStaging,
+                            onSelectDirectory = { safLauncher.launch(null) },
+                            onRevoke = { viewModel.clearSafAccess() }
+                        )
+                    }
+                }
+
+                SettingsSectionGap()
+
+                // Backups
+                SectionHeader(stringResource(R.string.settings_backups_title))
+                Spacer(Modifier.height(8.dp))
+                StardewCard {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            stringResource(R.string.settings_backups_description),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(12.dp))
+
+                        var sliderValue by remember(state.maxBackups) {
+                            mutableFloatStateOf(state.maxBackups.toFloat())
+                        }
+                        Text(
+                            stringResource(R.string.settings_backups_count, sliderValue.roundToInt()),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        com.sdvsync.ui.components.StardewSlider(
+                            value = sliderValue,
+                            onValueChange = {
+                                sliderValue = it
+                                viewModel.setMaxBackups(it.roundToInt())
+                            },
+                            valueRange =
+                            SaveBackupManager.MIN_MAX_BACKUPS.toFloat()..SaveBackupManager.MAX_MAX_BACKUPS.toFloat()
+                        )
+                    }
+                }
+
+                SettingsSectionGap()
+
+                // Auto-sync (Manual vs Auto mode switch + extensible triggers)
+                SectionHeader(stringResource(R.string.settings_auto_sync_title))
+                Spacer(Modifier.height(8.dp))
+                StardewCard {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        val autoConfig = state.autoSyncConfig
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -560,188 +639,358 @@ fun SettingsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    stringResource(R.string.settings_launch_after_sync_title),
+                                    stringResource(R.string.settings_auto_sync_mode_switch),
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                                 Text(
-                                    stringResource(R.string.settings_launch_after_sync_desc),
+                                    if (autoConfig.isEnabled) {
+                                        stringResource(R.string.settings_auto_sync_mode_auto_desc)
+                                    } else {
+                                        stringResource(R.string.settings_auto_sync_mode_manual_desc)
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Spacer(Modifier.width(12.dp))
                             com.sdvsync.ui.components.StardewSwitch(
-                                checked = autoConfig.launchCinderboxAfterSync,
-                                onCheckedChange = { viewModel.setLaunchCinderboxAfterSync(it) }
+                                checked = autoConfig.isEnabled,
+                                onCheckedChange = { viewModel.toggleAutoSync(it) }
                             )
                         }
-                    }
-                }
-            }
 
-            SettingsSectionGap()
-
-            // Mods - Nexus API Key
-            NexusApiKeySection(
-                hasKey = state.hasNexusApiKey,
-                maskedKey = state.nexusApiKeyMasked,
-                isValidating = state.isValidatingApiKey,
-                errorRes = state.apiKeyErrorRes,
-                onSaveKey = { viewModel.validateAndSaveApiKey(it) },
-                onRemoveKey = { viewModel.removeNexusApiKey() },
-                onClearError = { viewModel.clearApiKeyError() }
-            )
-
-            SettingsSectionGap()
-
-            // Account
-            SectionHeader(stringResource(R.string.settings_steam_account))
-            Spacer(Modifier.height(8.dp))
-            StardewButton(
-                onClick = {
-                    viewModel.logout()
-                    onLogout()
-                },
-                variant = StardewButtonVariant.Danger
-            ) {
-                Text(stringResource(R.string.settings_logout))
-            }
-
-            SettingsSectionGap()
-
-            // About
-            SectionHeader(stringResource(R.string.settings_about_title))
-            Spacer(Modifier.height(8.dp))
-            StardewCard {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
-                        stringResource(R.string.settings_about, BuildConfig.VERSION_NAME),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Text(
-                        stringResource(R.string.settings_about_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    // Cinderbox version
-                    val cinderboxVer = state.installedCinderboxVersion
-                    if (cinderboxVer != null) {
-                        Spacer(Modifier.height(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (autoConfig.isEnabled) {
+                            Spacer(Modifier.height(12.dp))
                             Text(
-                                stringResource(R.string.settings_cinderbox_version, cinderboxVer),
+                                stringResource(R.string.settings_auto_sync_trigger_label),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                com.sdvsync.ui.components.StardewChip(
+                                    selected = autoConfig.triggerMode == AutoSyncTriggerMode.PERIODIC_BACKGROUND,
+                                    onClick = {
+                                        viewModel.setAutoSyncTriggerMode(AutoSyncTriggerMode.PERIODIC_BACKGROUND)
+                                    },
+                                    label = stringResource(R.string.settings_auto_sync_trigger_periodic)
+                                )
+                                if (state.hasRoot) {
+                                    com.sdvsync.ui.components.StardewChip(
+                                        selected = autoConfig.triggerMode == AutoSyncTriggerMode.ON_GAME_CLOSE_ROOT,
+                                        onClick = {
+                                            viewModel.setAutoSyncTriggerMode(AutoSyncTriggerMode.ON_GAME_CLOSE_ROOT)
+                                        },
+                                        label = stringResource(R.string.settings_auto_sync_trigger_root)
+                                    )
+                                } else if (state.shizukuPermissionGranted) {
+                                    com.sdvsync.ui.components.StardewChip(
+                                        selected = autoConfig.triggerMode == AutoSyncTriggerMode.ON_GAME_CLOSE_SHIZUKU,
+                                        onClick = {
+                                            viewModel.setAutoSyncTriggerMode(AutoSyncTriggerMode.ON_GAME_CLOSE_SHIZUKU)
+                                        },
+                                        label = stringResource(R.string.settings_auto_sync_trigger_shizuku)
+                                    )
+                                }
+                            }
+
+                            if (state.localSaveNames.isNotEmpty()) {
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    stringResource(R.string.settings_auto_sync_whitelist_label),
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    com.sdvsync.ui.components.StardewChip(
+                                        selected = autoConfig.whitelistedSaves.isEmpty(),
+                                        onClick = { viewModel.clearAutoSyncWhitelist() },
+                                        label = stringResource(R.string.settings_auto_sync_whitelist_all)
+                                    )
+                                    state.localSaveNames.forEach { saveName ->
+                                        com.sdvsync.ui.components.StardewChip(
+                                            selected = saveName in autoConfig.whitelistedSaves,
+                                            onClick = { viewModel.toggleAutoSyncSaveWhitelist(saveName) },
+                                            label = saveName.substringBefore("_")
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                stringResource(R.string.settings_auto_sync_cloud_newer_note),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            val latestCinderbox = state.latestCinderboxVersion
-                            if (state.cinderboxUpdateAvailable && latestCinderbox != null) {
-                                Spacer(Modifier.width(8.dp))
+
+                            if (autoConfig.triggerMode == AutoSyncTriggerMode.PERIODIC_BACKGROUND) {
+                                Spacer(Modifier.height(12.dp))
                                 Text(
-                                    stringResource(R.string.github_update_available_short, latestCinderbox),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary
+                                    stringResource(R.string.settings_auto_sync_interval_label),
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    AutoSyncConfig.SUPPORTED_INTERVALS_MINUTES.forEach { mins ->
+                                        com.sdvsync.ui.components.StardewChip(
+                                            selected = autoConfig.intervalMinutes == mins,
+                                            onClick = { viewModel.setAutoSyncIntervalMinutes(mins) },
+                                            label = stringResource(R.string.settings_auto_sync_interval_min, mins)
+                                        )
+                                    }
+                                }
+
+                                Spacer(Modifier.height(12.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        stringResource(R.string.settings_auto_sync_wifi_only),
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                    com.sdvsync.ui.components.StardewSwitch(
+                                        checked = autoConfig.wifiOnly,
+                                        onCheckedChange = { viewModel.setAutoSyncWifiOnly(it) }
+                                    )
+                                }
+                            }
+                        }
+
+                        if (com.sdvsync.cinderbox.CinderboxLauncher.isInstalled(context)) {
+                            Spacer(Modifier.height(12.dp))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Spacer(Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        stringResource(R.string.settings_launch_after_sync_title),
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    Text(
+                                        stringResource(R.string.settings_launch_after_sync_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                com.sdvsync.ui.components.StardewSwitch(
+                                    checked = autoConfig.launchCinderboxAfterSync,
+                                    onCheckedChange = { viewModel.setLaunchCinderboxAfterSync(it) }
                                 )
                             }
                         }
                     }
-
-                    // SMAPI version
-                    val smapiVer = state.installedSmapiVersion
-                    if (smapiVer != null) {
-                        Spacer(Modifier.height(4.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                stringResource(R.string.settings_smapi_version, smapiVer),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            val latestSmapi = state.latestSmapiVersion
-                            if (state.smapiUpdateAvailable && latestSmapi != null) {
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    stringResource(R.string.github_update_available_short, latestSmapi),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                stringResource(R.string.settings_update_check_title),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Text(
-                                stringResource(R.string.settings_update_check_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        com.sdvsync.ui.components.StardewSwitch(
-                            checked = state.updateCheckEnabled,
-                            onCheckedChange = { viewModel.toggleUpdateCheck(it) }
-                        )
-                    }
                 }
-            }
 
-            SettingsSectionGap()
+                SettingsSectionGap()
 
-            // Diagnostics
-            SectionHeader(stringResource(R.string.settings_diagnostics_title))
-            Spacer(Modifier.height(8.dp))
-            StardewCard {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
-                        stringResource(R.string.settings_share_logs_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StardewOutlinedButton(onClick = { AppLogger.shareLogs(context) }) {
-                            Text(stringResource(R.string.settings_share_logs))
-                        }
-                        StardewOutlinedButton(onClick = onSmapiLogsClick) {
-                            Text(stringResource(R.string.smapi_log_open_viewer))
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                // Mods - Nexus API Key
+                NexusApiKeySection(
+                    hasKey = state.hasNexusApiKey,
+                    maskedKey = state.nexusApiKeyMasked,
+                    isValidating = state.isValidatingApiKey,
+                    errorRes = state.apiKeyErrorRes,
+                    onSaveKey = { viewModel.validateAndSaveApiKey(it) },
+                    onRemoveKey = { viewModel.removeNexusApiKey() },
+                    onClearError = { viewModel.clearApiKeyError() }
+                )
+
+                SettingsSectionGap()
+
+                // Account
+                SectionHeader(stringResource(R.string.settings_steam_account))
+                Spacer(Modifier.height(8.dp))
+                val isLocalOnly by com.sdvsync.ui.AppModePreferences.localOnlyMode.collectAsState()
+                if (isLocalOnly) {
+                    StardewCard {
+                        Column(modifier = Modifier.padding(12.dp)) {
                             Text(
-                                stringResource(R.string.settings_cache_title),
+                                text = "当前为免 Steam 本地模式",
                                 style = MaterialTheme.typography.bodyMedium
                             )
+                            Spacer(Modifier.height(4.dp))
                             Text(
-                                if (state.cacheClearedNotice) {
-                                    stringResource(R.string.settings_cache_cleared, state.cacheSizeFormatted)
-                                } else {
-                                    stringResource(R.string.settings_cache_size, state.cacheSizeFormatted)
+                                text = "所有本地存档、像素沙盘、图鉴与模组均可离线使用。如需与 PC 跨端云同步，可随时登录 Steam。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            StardewButton(
+                                onClick = {
+                                    com.sdvsync.ui.AppModePreferences.setLocalOnlyMode(context, false)
+                                    onLogout()
                                 },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                variant = StardewButtonVariant.Gold,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("登录 Steam 开启云存档同步")
+                            }
+                        }
+                    }
+                } else {
+                    StardewButton(
+                        onClick = {
+                            com.sdvsync.ui.AppModePreferences.setLocalOnlyMode(context, false)
+                            viewModel.logout()
+                            onLogout()
+                        },
+                        variant = StardewButtonVariant.Danger
+                    ) {
+                        Text(stringResource(R.string.settings_logout))
+                    }
+                }
+
+                SettingsSectionGap()
+
+                // About
+                SectionHeader(stringResource(R.string.settings_about_title))
+                Spacer(Modifier.height(8.dp))
+                StardewCard {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            stringResource(R.string.settings_about, BuildConfig.VERSION_NAME),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            stringResource(R.string.settings_about_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        // Cinderbox version
+                        val cinderboxVer = state.installedCinderboxVersion
+                        if (cinderboxVer != null) {
+                            Spacer(Modifier.height(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    stringResource(R.string.settings_cinderbox_version, cinderboxVer),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                val latestCinderbox = state.latestCinderboxVersion
+                                if (state.cinderboxUpdateAvailable && latestCinderbox != null) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        stringResource(R.string.github_update_available_short, latestCinderbox),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+
+                        // SMAPI version
+                        val smapiVer = state.installedSmapiVersion
+                        if (smapiVer != null) {
+                            Spacer(Modifier.height(4.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    stringResource(R.string.settings_smapi_version, smapiVer),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                val latestSmapi = state.latestSmapiVersion
+                                if (state.smapiUpdateAvailable && latestSmapi != null) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        stringResource(R.string.github_update_available_short, latestSmapi),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    stringResource(R.string.settings_update_check_title),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Text(
+                                    stringResource(R.string.settings_update_check_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            com.sdvsync.ui.components.StardewSwitch(
+                                checked = state.updateCheckEnabled,
+                                onCheckedChange = { viewModel.toggleUpdateCheck(it) }
                             )
                         }
-                        Spacer(Modifier.width(12.dp))
-                        StardewOutlinedButton(
-                            onClick = { viewModel.clearCache() },
-                            enabled = !state.isClearingCache
+                    }
+                }
+
+                SettingsSectionGap()
+
+                // Diagnostics
+                SectionHeader(stringResource(R.string.settings_diagnostics_title))
+                Spacer(Modifier.height(8.dp))
+                StardewCard {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            stringResource(R.string.settings_share_logs_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            StardewOutlinedButton(onClick = { AppLogger.shareLogs(context) }) {
+                                Text(stringResource(R.string.settings_share_logs))
+                            }
+                            StardewOutlinedButton(onClick = onSmapiLogsClick) {
+                                Text(stringResource(R.string.smapi_log_open_viewer))
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(stringResource(R.string.settings_clear_cache))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    stringResource(R.string.settings_cache_title),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Text(
+                                    if (state.cacheClearedNotice) {
+                                        stringResource(R.string.settings_cache_cleared, state.cacheSizeFormatted)
+                                    } else {
+                                        stringResource(R.string.settings_cache_size, state.cacheSizeFormatted)
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            StardewOutlinedButton(
+                                onClick = { viewModel.clearCache() },
+                                enabled = !state.isClearingCache
+                            ) {
+                                Text(stringResource(R.string.settings_clear_cache))
+                            }
                         }
                     }
                 }

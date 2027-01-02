@@ -1,6 +1,7 @@
 package com.sdvsync.saves
 
 import com.sdvsync.cinderbox.CinderboxPaths
+import com.sdvsync.fileaccess.EmbeddedAppStorageAccess
 import com.sdvsync.fileaccess.FileAccessStrategy
 import com.sdvsync.logging.AppLogger
 import java.io.File
@@ -15,7 +16,11 @@ class SaveFileManager(private val metadataParser: SaveMetadataParser, private va
 
     /** True when SAF points to a staging directory instead of the game folder. */
     val isStaging: Boolean
-        get() = resolveLocation().basePath.let { it != SDV_SAVE_PATH && it != CINDERBOX_SAVE_PATH }
+        get() = resolveLocation().let { (strategy, basePath) ->
+            strategy !is EmbeddedAppStorageAccess &&
+                basePath != SDV_SAVE_PATH &&
+                basePath != CINDERBOX_SAVE_PATH
+        }
 
     /**
      * List all local saves with their metadata.

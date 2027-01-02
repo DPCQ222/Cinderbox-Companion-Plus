@@ -10,7 +10,17 @@ import java.util.UUID
 
 internal fun restoreBackupAtomically(backupDir: File, targetDir: File): Boolean {
     if (!backupDir.exists() || !backupDir.isDirectory) return false
-    val sourceFiles = backupDir.listFiles()?.filter { it.isFile }.orEmpty()
+    val integrity = SaveIntegrityUtil.verifyBackupDirectory(backupDir)
+    if (!integrity.valid) {
+        AppLogger.e(
+            "BackupManager",
+            "Refusing to restore backup ${backupDir.name}: SHA-256 verification failed (${integrity.mismatches.joinToString()})"
+        )
+        return false
+    }
+    val sourceFiles = backupDir.listFiles()
+        ?.filter { it.isFile && it.name != SaveIntegrityUtil.MANIFEST_FILENAME }
+        .orEmpty()
     if (sourceFiles.isEmpty()) return false
 
     val parentDir = targetDir.parentFile ?: return false
@@ -103,11 +113,15 @@ class SaveBackupManager(private val context: Context) {
         val backupDir = createBackupDirectory(saveDir.name)
 
         try {
+            val hashes = linkedMapOf<String, String>()
             saveDir.listFiles()?.forEach { file ->
-                if (file.isFile) {
-                    file.copyTo(File(backupDir, file.name), overwrite = true)
+                if (file.isFile && file.name != SaveIntegrityUtil.MANIFEST_FILENAME) {
+                    val dest = File(backupDir, file.name)
+                    file.copyTo(dest, overwrite = true)
+                    hashes[file.name] = SaveIntegrityUtil.sha256Hex(dest)
                 }
             }
+            SaveIntegrityUtil.writeManifest(backupDir, hashes)
         } catch (e: Exception) {
             AppLogger.e(TAG, "backupSave: failed for ${saveDir.name}", e)
             backupDir.deleteRecursively()
@@ -129,9 +143,12 @@ class SaveBackupManager(private val context: Context) {
         val backupDir = createBackupDirectory(saveFolderName)
 
         try {
+            val hashes = linkedMapOf<String, String>()
             for ((filename, data) in files) {
                 File(backupDir, filename).writeBytes(data)
+                hashes[filename] = SaveIntegrityUtil.sha256Hex(data)
             }
+            SaveIntegrityUtil.writeManifest(backupDir, hashes)
         } catch (e: Exception) {
             AppLogger.e(TAG, "backupSaveData: failed for $saveFolderName", e)
             backupDir.deleteRecursively()

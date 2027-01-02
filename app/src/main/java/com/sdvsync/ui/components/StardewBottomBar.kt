@@ -38,8 +38,8 @@ import com.sdvsync.ui.theme.StardewSeason
 
 enum class BottomTab(val route: String, val labelRes: Int) {
     SAVES("saves", R.string.tab_saves),
+    HANDBOOK("handbook", R.string.tab_handbook),
     MODS("mods", R.string.tab_mods),
-    DOWNLOAD("game_download", R.string.tab_download),
     SETTINGS("settings", R.string.tab_settings)
 }
 
@@ -108,8 +108,8 @@ private fun BottomTabItem(
 
     val (sprite, palette) = when (tab) {
         BottomTab.SAVES -> StardewPixelSprites.FarmSaveSprite to StardewPixelSprites.FarmSavePalette
+        BottomTab.HANDBOOK -> StardewPixelSprites.HandbookSprite to StardewPixelSprites.HandbookPalette
         BottomTab.MODS -> StardewPixelSprites.JunimoFrame1 to StardewPixelSprites.junimoGreenPalette
-        BottomTab.DOWNLOAD -> StardewPixelSprites.ChestDownloadSprite to StardewPixelSprites.ChestDownloadPalette
         BottomTab.SETTINGS -> StardewPixelSprites.CopperGearSprite to StardewPixelSprites.CopperGearPalette
     }
 
@@ -140,6 +140,7 @@ private fun BottomTabItem(
                 indication = null,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    com.sdvsync.ui.audio.StardewSoundManager.play(com.sdvsync.ui.audio.StardewSfx.TAB)
                     onClick()
                 }
             )

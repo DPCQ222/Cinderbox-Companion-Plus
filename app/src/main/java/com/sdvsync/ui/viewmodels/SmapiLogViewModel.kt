@@ -7,6 +7,7 @@ import com.sdvsync.cinderbox.SmapiLogAnalyzer
 import com.sdvsync.cinderbox.SmapiLogLevel
 import com.sdvsync.cinderbox.SmapiLogLine
 import com.sdvsync.cinderbox.SmapiLogService
+import com.sdvsync.cinderbox.SmapiModTiming
 import com.sdvsync.cinderbox.parseSmapiLogLines
 import com.sdvsync.logging.AppLogger
 import com.sdvsync.mods.ModFileManager
@@ -27,6 +28,7 @@ data class SmapiLogState(
     val allLines: List<SmapiLogLine> = emptyList(),
     val filteredLines: List<SmapiLogLine> = emptyList(),
     val diagnostics: List<SmapiDiagnosticItem> = emptyList(),
+    val slowMods: List<SmapiModTiming> = emptyList(),
     val errorCount: Int = 0,
     val warnCount: Int = 0,
     val filter: SmapiLogFilter = SmapiLogFilter.ALL,
@@ -80,6 +82,7 @@ class SmapiLogViewModel(
                 val warns = lines.count { it.level == SmapiLogLevel.WARN }
                 val installedMods = runCatching { modFileManager.listInstalledMods() }.getOrDefault(emptyList())
                 val diagnostics = SmapiLogAnalyzer.analyze(text, installedMods)
+                val slowMods = SmapiLogAnalyzer.analyzeStartupTimings(text)
 
                 _state.update {
                     it.copy(
@@ -88,6 +91,7 @@ class SmapiLogViewModel(
                         rawText = text,
                         allLines = lines,
                         diagnostics = diagnostics,
+                        slowMods = slowMods,
                         errorCount = errors,
                         warnCount = warns
                     )

@@ -1,22 +1,18 @@
-MIT License
+SPDX-License-Identifier: GPL-3.0-or-later
 
-Copyright (c) 2026 ObfuscatedVoid
-Copyright (c) 2026 DPCQ222 (Cinderbox Companion+ Fork & Enhancements)
+Junimo Box (祝尼魔工坊)
+Copyright (c) 2026 DPCQ222
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+This project is a unified open-source distribution licensed under the
+GNU General Public License v3.0 (GPL-3.0). See `smapi-host/LICENSE`
+for the full GPL-3.0 license text.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Upstream Attributions:
+1. ObfuscatedVoid/Cinderbox-Companion (Copyright (c) 2026 ObfuscatedVoid, MIT License)
+   - Original Kotlin + Jetpack Compose Stardew Valley Steam Cloud sync & companion architecture.
+2. NRTnarathip/SMAPI-Android-Launcher (Copyright (c) NRTnarathip, GPL-3.0 License)
+   - Embedded .NET 9 Android SMAPI runtime host (`smapi-host/`).
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+No copyrighted Stardew Valley game binaries or content assets are distributed
+in this repository or its compiled releases. Users must own and install the
+official Android version of Stardew Valley on their device.
